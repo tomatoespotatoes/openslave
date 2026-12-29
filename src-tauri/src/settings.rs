@@ -13,7 +13,7 @@ pub struct Settings {
     pub theme: String,
     /// Launch OpenSlave when the desktop starts (default on).
     pub autostart: bool,
-    /// "openai" | "anthropic"
+    /// "default" (built-in local engine) | "openai" | "anthropic"
     pub provider: String,
     /// Base URL of the model endpoint, e.g. http://localhost:8080
     pub base_url: String,
@@ -31,7 +31,7 @@ impl Default for Settings {
             agent_name: DEFAULT_AGENT_NAME.into(),
             theme: "light".into(),
             autostart: true,
-            provider: "openai".into(),
+            provider: "default".into(),
             base_url: DEFAULT_BASE_URL.into(),
             api_key: String::new(),
             model: "default".into(),
@@ -52,8 +52,8 @@ impl Settings {
         if self.theme != "dark" {
             self.theme = "light".into();
         }
-        if self.provider != "anthropic" {
-            self.provider = "openai".into();
+        if !matches!(self.provider.as_str(), "default" | "openai" | "anthropic") {
+            self.provider = "default".into();
         }
         if self.base_url.trim().is_empty() {
             self.base_url = DEFAULT_BASE_URL.into();

@@ -76,6 +76,11 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/settings", post(update_settings))
         .route("/api/confirm/{id}", post(resolve_confirm))
         .route("/api/rename", post(rename))
+        .route("/api/engine/status", get(engine_status))
+        .route("/api/engine/download", post(engine_download))
+        .route("/api/engine/cancel", post(engine_cancel))
+        .route("/api/engine/load", post(engine_load))
+        .route("/api/engine/unload", post(engine_unload))
         .fallback(static_asset)
         .layer(tower_http::cors::CorsLayer::permissive())
         .with_state(state)
@@ -277,6 +282,69 @@ async fn rename(State(state): State<AppState>, headers: HeaderMap, Json(body): J
     state.save_settings(&s);
     state.emit("settings", json!(s));
     Json(json!(s))
+}
+
+async fn engine_status(State(state): State<AppState>) -> Json<Value> {
+    state.engine().refresh();
+    Json(json!(state.engine().status()))
+}
+
+async fn engine_download(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {
+    if is_remote(&headers) {
+        return Json(json!({ "ok": false, "error": "The engine can only be managed on the desktop." }));
+    }
+    let engine = state.engine().clone();
+    let st = state.clone();
+    tokio::spawn(async move {
+        let _ = engine.download(st).await;
+    });
+    Json(json!({ "ok": true }))
+}
+
+async fn engine_cancel(State(state): State<AppState>) -> Json<Value> {
+    state.engine().cancel_download();
+    Json(json!({ "ok": true }))
+}
+
+async fn engine_load(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {
+    if is_remote(&headers) {
+        return Json(json!({ "ok": false, "error": "The engine can only be managed on the desktop." }));
+    }
+    let engine = state.engine().clone();
+    if engine.is_ready() {
+        return Json(json!({ "ok": true }));
+    }
+    if engine.status().state != "ready" {
+        engine.refresh();
+        if engine.status().state != "ready" {
+            return Json(json!({ "ok": false, "error": engine.status().detail, "status": engine.status() }));
+        }
+    }
+    if engine.inner.load_started.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Json(json!({ "ok": true, "loading": true }));
+    }
+    let st = state.clone();
+    tokio::task::spawn_blocking(move || {
+        let res = engine.load_sync(&st);
+        engine.inner.load_started.store(false, std::sync::atomic::Ordering::SeqCst);
+        if let Err(e) = res {
+            engine.set_status(|s| {
+                s.state = "error".into();
+                s.detail = e.clone();
+                s.error = Some(e);
+            });
+            st.emit("engine", json!(engine.status()));
+        }
+    });
+    Json(json!({ "ok": true }))
+}
+
+async fn engine_unload(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {
+    if is_remote(&headers) {
+        return Json(json!({ "ok": false, "error": "The engine can only be managed on the desktop." }));
+    }
+    state.engine().unload();
+    Json(json!({ "ok": true }))
 }
 
 #[derive(Deserialize)]

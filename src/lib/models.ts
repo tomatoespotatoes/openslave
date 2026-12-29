@@ -1,6 +1,9 @@
 import type { ModelOption } from "../types";
 
 export const MODEL_CATALOG: ModelOption[] = [
+  // Built-in local engine (Dory2.0-4B + SmolVLM-500M, both fully in VRAM)
+  { id: "dory2.0-4b", label: "Dory2.0-4B · Default", group: "Default", provider: "default", hint: "Built-in engine · SmolVLM-500M vision · 4 loops · 256k ctx · 16 GB VRAM" },
+
   // Local servers in OpenAI format
   { id: "default", label: "default", group: "Local", provider: "openai", hint: "http://localhost:8080 — whatever model the server loads" },
   { id: "gpt-4o-mini", label: "gpt-4o-mini", group: "Local", provider: "openai", hint: "OpenAI-compatible" },
@@ -39,7 +42,7 @@ export const MODEL_CATALOG: ModelOption[] = [
   { id: "lmstudio-community/llama-3.2-3b-instruct", label: "llama-3.2-3b-instruct", group: "LM Studio", provider: "openai", hint: "http://localhost:1234/v1" },
 ];
 
-export const MODEL_GROUPS = ["Local", "OpenAI", "Anthropic", "OpenRouter", "Ollama", "LM Studio"] as const;
+export const MODEL_GROUPS = ["Default", "Local", "OpenAI", "Anthropic", "OpenRouter", "Ollama", "LM Studio"] as const;
 
 /** Find a catalog entry matching the current model id (first match wins). */
 export function findModel(id: string): ModelOption | undefined {

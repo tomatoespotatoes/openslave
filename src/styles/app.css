@@ -1748,6 +1748,210 @@
   gap: 10px;
 }
 
+/* ---------- Default engine card ---------- */
+.prov-default {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+}
+
+.engine-card {
+  margin-top: 8px;
+  padding: 10px 11px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  animation: combo-in 0.22s var(--ease-out) both;
+}
+.engine-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.engine-gpu {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  color: var(--fg);
+}
+.engine-gpu > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--fg-faint);
+}
+.engine-gpu-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 218px;
+}
+.engine-gpu-arch {
+  font-size: 10.5px;
+  color: var(--fg-faint);
+  font-family: var(--mono);
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 218px;
+}
+.engine-state {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  color: var(--fg-soft);
+}
+.engine-state.tone-ok {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+}
+.engine-state.tone-bad {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+.engine-state.tone-busy {
+  color: var(--fg);
+}
+.engine-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.engine-specs span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--fg-soft);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+.engine-specs span.tuned {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+}
+.engine-detail {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--fg-soft);
+}
+.engine-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.engine-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--muted-2);
+  overflow: hidden;
+}
+.engine-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--fg);
+  transition: width 0.35s var(--ease-out);
+}
+.engine-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--fg-faint);
+  font-family: var(--mono);
+}
+.engine-models {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-top: 1px dashed var(--line-strong);
+  padding-top: 6px;
+}
+.engine-model {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--fg-faint);
+}
+.engine-model strong {
+  color: var(--fg);
+  font-weight: 600;
+  text-align: right;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.engine-error {
+  font-size: 11px;
+  color: var(--danger);
+  word-break: break-word;
+}
+.engine-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.engine-actions .mini-btn.primary {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+  font-weight: 700;
+}
+.engine-actions .mini-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.engine-warn {
+  font-size: 10.5px;
+  color: var(--danger);
+  line-height: 1.35;
+}
+.engine-dir {
+  font-size: 10px;
+  color: var(--fg-faint);
+  font-family: var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* ---------- Toast ---------- */
 .toast {
   position: absolute;

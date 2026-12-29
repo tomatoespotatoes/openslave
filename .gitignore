@@ -10,6 +10,16 @@ src-tauri/gen/
 
 # QA scratch output (screenshots kept for docs live in docs/images)
 qa/shots/
+qa/llama_dory/
+qa/llama_test/
+qa/models/
+qa/qa-data/
+qa/__pycache__/
+
+# QA probe scripts (local development scratch)
+qa/*.py
+qa/*.bat
+qa/shot_engine*.mjs
 
 # Local data & logs
 *.log

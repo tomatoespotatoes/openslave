@@ -97,6 +97,22 @@ export const api = {
     return { ok: true };
   },
 
+  async engineDownload(): Promise<{ ok: boolean; error?: string }> {
+    return postJson("/api/engine/download", {});
+  },
+
+  async engineCancel(): Promise<{ ok: boolean }> {
+    return postJson("/api/engine/cancel", {});
+  },
+
+  async engineLoad(): Promise<{ ok: boolean; error?: string; loading?: boolean }> {
+    return postJson("/api/engine/load", {});
+  },
+
+  async engineUnload(): Promise<{ ok: boolean; error?: string }> {
+    return postJson("/api/engine/unload", {});
+  },
+
   async hidePanel(): Promise<void> {
     if (isTauri()) await invoke("hide_panel_cmd");
   },

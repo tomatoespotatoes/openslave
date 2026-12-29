@@ -7,12 +7,7 @@ use crate::tools::{self, ToolOutcome};
 use futures_util::StreamExt;
 use serde_json::{json, Value};
 
-#[derive(Clone, Debug)]
-struct ToolCall {
-    id: String,
-    name: String,
-    arguments: String,
-}
+use crate::tools::ToolCall;
 
 #[derive(Clone, Debug)]
 enum TurnItem {
@@ -608,6 +603,259 @@ async fn stream_anthropic(
     StreamResult { text, tool_calls: calls, error }
 }
 
+/// One round through the built-in Default engine: ensure the models are loaded
+/// onto the GPU (downloading them on first use if needed), build engine
+/// messages, run Dory2's 4x loop streaming the final pass, then execute any
+/// `<tool_call>` blocks. Returns (error, had_tool_call).
+async fn run_default_round(
+    state: &AppState,
+    settings: &Settings,
+    assistant_id: &str,
+    user_id: &str,
+    items: &mut Vec<TurnItem>,
+) -> (Option<String>, bool) {
+    use crate::engine::chat::{self, BuiltMessage};
+
+    let engine = state.engine().clone();
+    let labels: [&str; 5] = [
+        "Waking the engine (1/5)…",
+        "Waking the engine (2/5)…",
+        "Waking the engine (3/5)…",
+        "Waking the engine (4/5)…",
+        "Waking the engine (5/5)…",
+    ];
+    let mut i = 0usize;
+    loop {
+        let st = engine.status();
+        if engine.is_ready() {
+            break;
+        }
+        match st.state.as_str() {
+            "download" => {
+                state.set_status(true, Some("Downloading default models…".into()), Some(assistant_id.into()));
+                if let Err(e) = engine.download(state.clone()).await {
+                    return (Some(format!("Couldn't download the default models: {e}")), false);
+                }
+            }
+            "downloading" => {
+                let detail = if st.detail.is_empty() { "Downloading default models…".to_string() } else { st.detail.clone() };
+                state.set_status(true, Some(detail), Some(assistant_id.into()));
+                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+            }
+            "ready" => {
+                if engine.inner.load_started.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    // Another load is already in flight.
+                    state.set_status(true, Some("Loading Dory2.0-4B into VRAM…".into()), Some(assistant_id.into()));
+                    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+                    continue;
+                }
+                state.set_status(true, Some("Loading Dory2.0-4B into VRAM…".into()), Some(assistant_id.into()));
+                let st2 = state.clone();
+                let eng = engine.clone();
+                let res = tauri::async_runtime::spawn_blocking(move || eng.load_sync(&st2)).await;
+                engine.inner.load_started.store(false, std::sync::atomic::Ordering::SeqCst);
+                match res {
+                    Ok(Ok(())) => continue,
+                    Ok(Err(e)) => return (Some(e), false),
+                    Err(e) => return (Some(format!("Engine load failed: {e}")), false),
+                }
+            }
+            "loading" => {
+                let detail = if st.detail.is_empty() { "Loading models into VRAM…".to_string() } else { st.detail.clone() };
+                state.set_status(true, Some(detail), Some(assistant_id.into()));
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            }
+            _ => {
+                let detail = if st.detail.is_empty() {
+                    "Default engine unavailable".to_string()
+                } else {
+                    st.detail.clone()
+                };
+                return (Some(detail), false);
+            }
+        }
+        i = (i + 1).min(labels.len() - 1);
+        let _ = labels[i];
+    }
+
+    let mut built: Vec<BuiltMessage> = Vec::new();
+    for it in items.iter() {
+        match it {
+            TurnItem::User { text, images } => {
+                let mut t = text.clone();
+                if !images.is_empty() {
+                    let captions = caption_images(&engine, images).await;
+                    if !captions.is_empty() {
+                        t.push_str("\n\n[Attached image description]\n");
+                        t.push_str(&captions.join("\n"));
+                    }
+                }
+                built.push(BuiltMessage::User { text: t, images: vec![] });
+            }
+            TurnItem::Assistant { text, tool_calls } => {
+                let tc = tool_calls.first().cloned();
+                built.push(BuiltMessage::Assistant { text: text.clone(), tool_call: tc });
+            }
+            TurnItem::Tool { call_id, name, text, image } => {
+                let mut t = text.clone();
+                if let Some((_, b64)) = image {
+                    if let Some(cap) = caption_one(&engine, b64).await {
+                        t.push_str(&format!("\n[Image description]\n{cap}"));
+                    }
+                }
+                built.push(BuiltMessage::Tool {
+                    call_id: call_id.clone(),
+                    name: name.clone(),
+                    text: t,
+                    image: None,
+                });
+            }
+        }
+    }
+
+    let system = chat::system_prompt(&settings.system_prompt, &settings.agent_name, settings.desktop_control);
+    state.set_status(true, Some("Thinking".into()), Some(assistant_id.into()));
+    let st_clone = state.clone();
+    let aid = assistant_id.to_string();
+    let uid = user_id.to_string();
+    let eng = engine.clone();
+    let msg = state
+        .messages()
+        .iter()
+        .find(|m| m.id == assistant_id)
+        .map(|m| m.content.len())
+        .unwrap_or(0)
+        .min(1);
+    let _ = msg;
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let mut emitted = 0usize;
+        let mut pending = String::new();
+        let stop_state = st_clone.clone();
+        let res = eng.generate_sync(&built, &system, 2048, &mut |delta: &str| {
+            pending.push_str(delta);
+            emitted += 1;
+            if emitted % 4 == 0 || delta.ends_with('\n') {
+                if !pending.is_empty() {
+                    st_clone.append_delta(&aid, &pending);
+                    pending.clear();
+                }
+            }
+            if let Some(m) = st_clone.messages().iter().find(|m| m.id == uid) {
+                if m.seen_at.is_none() {
+                    let now = now_ms();
+                    st_clone.update_message(&uid, |m| {
+                        if m.seen_at.is_none() {
+                            m.seen_at = Some(now);
+                        }
+                    });
+                }
+            }
+        }, &|| stop_state.cancel_requested());
+        if !pending.is_empty() {
+            st_clone.append_delta(&aid, &pending);
+        }
+        res
+    })
+    .await;
+
+    let text = match result {
+        Ok(Ok((t, _tps))) => t,
+        Ok(Err(e)) => return (Some(e), false),
+        Err(e) => return (Some(format!("Generation failed: {e}")), false),
+    };
+    let (_, answer) = chat::split_thinking(&text);
+    let plain = if answer.trim().is_empty() {
+        chat::split_thinking(&text).0
+    } else {
+        answer
+    };
+    let calls = chat::extract_tool_calls(&plain);
+    if calls.is_empty() {
+        // Nothing more to do; the streamed text is the answer.
+        return (None, false);
+    }
+    items.push(TurnItem::Assistant {
+        text: plain.clone(),
+        tool_calls: calls.clone(),
+    });
+    for call in &calls {
+        if state.cancel_requested() {
+            break;
+        }
+        let args: Value = serde_json::from_str(&call.arguments).unwrap_or_else(|_| json!({}));
+        let label = match call.name.as_str() {
+            "screenshot" => "Looking at the screen",
+            "mouse" => "Using the mouse",
+            "keyboard" => "Typing",
+            "clipboard" => "Using the clipboard",
+            "run_command" => "Running a command",
+            "open" => "Opening something",
+            "list_windows" => "Checking open windows",
+            "files" => "Working with files",
+            "request_payment" => "Waiting for your confirmation",
+            _ => "Using a tool",
+        };
+        state.set_status(true, Some(label.to_string()), Some(assistant_id.to_string()));
+        let outcome: ToolOutcome = if tools::is_known_tool(&call.name) {
+            tools::execute(state, &call.name, &args).await
+        } else {
+            ToolOutcome {
+                text: format!("Error: unknown tool '{}'", call.name),
+                image_b64: None,
+                summary: "Unknown tool".into(),
+            }
+        };
+        state.update_message(assistant_id, |m| {
+            m.activity.push(ToolActivity {
+                name: call.name.clone(),
+                summary: outcome.summary.clone(),
+            });
+        });
+        items.push(TurnItem::Tool {
+            call_id: call.id.clone(),
+            name: call.name.clone(),
+            text: outcome.text.clone(),
+            image: outcome.image_b64.clone().map(|b| ("image/png".to_string(), b)),
+        });
+        state.set_status(true, Some("Thinking".into()), Some(assistant_id.to_string()));
+    }
+    (None, true)
+}
+
+/// Caption a list of (mime, base64) images with SmolVLM on the GPU.
+async fn caption_images(engine: &crate::engine::EngineManager, images: &[(String, String)]) -> Vec<String> {
+    let mut out = Vec::new();
+    for (_, b64) in images {
+        if let Some(cap) = caption_one(engine, b64).await {
+            out.push(cap);
+        }
+    }
+    out
+}
+
+async fn caption_one(engine: &crate::engine::EngineManager, b64: &str) -> Option<String> {
+    let loaded = engine.loaded()?;
+    if loaded.vision.is_none() {
+        return None;
+    }
+    let bytes = {
+        use base64::Engine;
+        base64::engine::general_purpose::STANDARD
+            .decode(b64.trim())
+            .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(b64.trim()))
+            .ok()?
+    };
+    let eng = engine.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let l = eng.loaded()?;
+        let v = l.vision.as_ref()?;
+        v.caption(&bytes, "", 160)
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
 async fn run_generation(state: AppState, user_id: String) {
     let settings = state.settings();
     let client = reqwest::Client::builder()
@@ -640,6 +888,32 @@ async fn run_generation(state: AppState, user_id: String) {
     for _round in 0..12 {
         if state.cancel_requested() {
             break;
+        }
+        if settings.provider == "default" {
+            let before = state
+                .messages()
+                .iter()
+                .find(|m| m.id == assistant_id)
+                .map(|m| m.content.len())
+                .unwrap_or(0);
+            let (err, had_tool) = run_default_round(&state, &settings, &assistant_id, &user_id, &mut items).await;
+            let after = state
+                .messages()
+                .iter()
+                .find(|m| m.id == assistant_id)
+                .map(|m| m.content.len())
+                .unwrap_or(0);
+            if after > before {
+                saw_any_text = true;
+            }
+            if let Some(e) = err {
+                final_error = Some(e);
+                break;
+            }
+            if state.cancel_requested() || !had_tool {
+                break;
+            }
+            continue;
         }
         let mut sink = DeltaSink {
             state: &state,

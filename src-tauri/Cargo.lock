@@ -3119,7 +3119,7 @@ dependencies = [
 
 [[package]]
 name = "openslave"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "arboard",
  "axum",
@@ -3130,6 +3130,7 @@ dependencies = [
  "futures-util",
  "if-addrs",
  "image",
+ "libloading 0.8.9",
  "mime_guess",
  "open",
  "reqwest 0.12.28",

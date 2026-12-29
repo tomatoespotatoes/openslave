@@ -41,11 +41,13 @@ export interface Status {
   generatingId: string | null;
 }
 
+export type Provider = "default" | "openai" | "anthropic";
+
 export interface Settings {
   agentName: string;
   theme: "light" | "dark";
   autostart: boolean;
-  provider: "openai" | "anthropic";
+  provider: Provider;
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -62,6 +64,39 @@ export interface Info {
   platform: string;
 }
 
+export interface GpuInfo {
+  name: string;
+  vendor: string;
+  vendorId: number;
+  deviceId: number;
+  /** MiB */
+  vramMb: number;
+  discrete: boolean;
+  backend: string;
+  /** true on the RX 9070 XT tuned-kernel path */
+  tuned: boolean;
+  device: string;
+  arch: string;
+}
+
+export interface EngineStatus {
+  state: "unavailable" | "download" | "downloading" | "loading" | "ready" | "error" | string;
+  detail: string;
+  gpu: GpuInfo | null;
+  ramMb: number;
+  requiredVramMb: number;
+  modelDir: string;
+  downloadedBytes: number;
+  totalBytes: number;
+  loops: number;
+  ctx: number;
+  loaded: boolean;
+  error: string | null;
+  chatTps: number | null;
+  downloaded: boolean;
+  missing: string[];
+}
+
 export interface StateSnapshot {
   settings: Settings;
   messages: Message[];
@@ -70,6 +105,7 @@ export interface StateSnapshot {
   info: Info;
   desktop: boolean;
   appVersion: string;
+  engine: EngineStatus;
 }
 
 export type AppEvent =
@@ -80,6 +116,7 @@ export type AppEvent =
   | { kind: "status"; payload: Status }
   | { kind: "settings"; payload: Settings }
   | { kind: "info"; payload: Info }
+  | { kind: "engine"; payload: EngineStatus }
   | { kind: "confirm_request"; payload: PendingConfirm }
   | { kind: "confirm_resolved"; payload: { id: string; approved: boolean } }
   | { kind: "panel"; payload: { open: boolean } };
@@ -87,7 +124,7 @@ export type AppEvent =
 export interface ModelOption {
   id: string;
   label: string;
-  group: "Local" | "OpenAI" | "Anthropic" | "OpenRouter" | "Ollama" | "LM Studio" | "Custom";
-  provider?: "openai" | "anthropic";
+  group: "Default" | "Local" | "OpenAI" | "Anthropic" | "OpenRouter" | "Ollama" | "LM Studio" | "Custom";
+  provider?: Provider;
   hint?: string;
 }

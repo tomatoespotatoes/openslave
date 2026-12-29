@@ -377,6 +377,14 @@ fn run_shell(command: &str, cwd: Option<&str>) -> Result<String, String> {
     }
 }
 
+/// A tool call produced by a model: id, function name and JSON arguments.
+#[derive(Clone, Debug)]
+pub struct ToolCall {
+    pub id: String,
+    pub name: String,
+    pub arguments: String,
+}
+
 /// The result of a tool call: text for the model, plus an optional image and a short label for the UI.
 pub struct ToolOutcome {
     pub text: String,

@@ -1,0 +1,251 @@
+//! Prompt building for the Default engine.
+//!
+//! Dory2.0 is a looped model: llama.cpp runs its internal recurrent block four
+//! times per token (`dory2.num_loops=4`). On top of that, the manager repeats
+//! the whole generation pass four times (the "4x loop"): each pass is
+//! conditioned on the previous pass's answer and told to check and refine it;
+//! the final pass is surfaced to the user.
+
+use crate::tools::ToolCall;
+use serde_json::Value;
+
+pub const LOOP_COUNT: usize = 4;
+
+#[derive(Clone, Debug)]
+pub enum BuiltMessage {
+    User { text: String, images: Vec<(String, String)> },
+    Assistant { text: String, tool_call: Option<ToolCall> },
+    Tool { call_id: String, name: String, text: String, image: Option<(String, String)> },
+}
+
+pub fn system_prompt(settings_prompt: &str, agent_name: &str, tools_enabled: bool) -> String {
+    let mut p = format!(
+        "{}\n\nYou are {}. Today is {}. Answer in plain text; when you use a tool write the tool call as <tool_call>...</tool_call> using the tool definitions given below. Put your reasoning inside <think>...</think> and then give the user-facing answer.",
+        settings_prompt.trim(),
+        agent_name,
+        chrono::Local::now().format("%Y-%m-%d %H:%M")
+    );
+    if tools_enabled {
+        let defs = crate::tools::tool_definitions(true);
+        p.push_str("\n\n# Tools\n\nYou have access to the following functions:\n\n<tools>");
+        for d in &defs {
+            if let Some(f) = d.get("function") {
+                p.push_str("\n<function>\n<name>");
+                p.push_str(f["name"].as_str().unwrap_or(""));
+                p.push_str("</name>\n<description>");
+                p.push_str(f["description"].as_str().unwrap_or("").trim());
+                p.push_str("</description>\n<parameters>");
+                if let Some(props) = f["parameters"]["properties"].as_object() {
+                    for (k, v) in props {
+                        p.push_str("\n<parameter>\n<name>");
+                        p.push_str(k);
+                        p.push_str("</name>");
+                        if let Some(t) = v["type"].as_str() {
+                            p.push_str("\n<type>");
+                            p.push_str(t);
+                            p.push_str("</type>");
+                        }
+                        if let Some(dsc) = v["description"].as_str() {
+                            p.push_str("\n<description>");
+                            p.push_str(dsc.trim());
+                            p.push_str("</description>");
+                        }
+                        p.push_str("\n</parameter>");
+                    }
+                }
+                if let Some(req) = f["parameters"]["required"].as_array() {
+                    if !req.is_empty() {
+                        p.push_str("\n<required>");
+                        for r in req {
+                            if let Some(s) = r.as_str() {
+                                p.push_str(s);
+                                p.push(' ');
+                            }
+                        }
+                        p.push_str("</required>");
+                    }
+                }
+                p.push_str("\n</parameters>\n</function>");
+            }
+        }
+        p.push_str("\n</tools>");
+    }
+    p
+}
+
+/// Render engine messages into Dory2's ChatML-like prompt with tool XML.
+pub fn render_prompt(system: &str, msgs: &[BuiltMessage], thinking: bool) -> String {
+    let mut s = String::with_capacity(2048);
+    s.push_str("<|im_start|>system\n");
+    s.push_str(system);
+    s.push_str("<|im_end|>\n");
+    for m in msgs {
+        match m {
+            BuiltMessage::User { text, .. } => {
+                s.push_str("<|im_start|>user\n");
+                s.push_str(text);
+                s.push_str("<|im_end|>\n");
+            }
+            BuiltMessage::Assistant { text, tool_call } => {
+                s.push_str("<|im_start|>assistant\n");
+                if let Some(tc) = tool_call {
+                    s.push_str(text.trim());
+                    if !text.trim().is_empty() {
+                        s.push('\n');
+                    }
+                    s.push_str("<tool_call>\n<function=");
+                    s.push_str(&tc.name);
+                    s.push_str(">\n");
+                    if let Ok(obj) = serde_json::from_str::<Value>(&tc.arguments) {
+                        if let Some(map) = obj.as_object() {
+                            for (k, v) in map {
+                                s.push_str("<parameter=");
+                                s.push_str(k);
+                                s.push_str(">\n");
+                                s.push_str(&serde_json::to_string(v).unwrap_or_else(|_| v.to_string()));
+                                s.push_str("\n</parameter>\n");
+                            }
+                        }
+                    }
+                    s.push_str("</function>\n</tool_call>");
+                } else {
+                    s.push_str(text.trim());
+                }
+                s.push_str("<|im_end|>\n");
+            }
+            BuiltMessage::Tool { name, text, image, .. } => {
+                s.push_str("<|im_start|>user\n<tool_response>\n");
+                s.push_str(&format!("[{name}]\n"));
+                s.push_str(text);
+                if image.is_some() {
+                    s.push_str("\n(An image was returned by this tool; it is described above.)");
+                }
+                s.push_str("\n</tool_response>\n<|im_end|>\n");
+            }
+        }
+    }
+    s.push_str("<|im_start|>assistant\n");
+    if thinking {
+        s.push_str("<think>\n");
+    } else {
+        s.push_str("<think></think>");
+    }
+    s
+}
+
+/// Strip `<think>...</think>` sections from model output, returning (reasoning, answer).
+pub fn split_thinking(raw: &str) -> (String, String) {
+    let mut reasoning = String::new();
+    let mut answer = String::new();
+    let mut rest = raw;
+    loop {
+        if let Some(start) = rest.find("<think>") {
+            answer.push_str(&rest[..start]);
+            let after = &rest[start + 7..];
+            if let Some(end) = after.find("</think>") {
+                reasoning.push_str(&after[..end]);
+                rest = &after[end + 8..];
+            } else {
+                reasoning.push_str(after);
+                break;
+            }
+        } else if let Some(end) = rest.find("</think>") {
+            reasoning.push_str(&rest[..end]);
+            rest = &rest[end + 8..];
+        } else {
+            answer.push_str(rest);
+            break;
+        }
+    }
+    if !reasoning.is_empty() && !reasoning.ends_with('\n') {
+        reasoning.push('\n');
+    }
+    (reasoning.trim().to_string(), answer.trim().to_string())
+}
+
+/// Parse `<tool_call><function=name><parameter=k>v</parameter></function></tool_call>` blocks.
+pub fn extract_tool_calls(text: &str) -> Vec<ToolCall> {
+    let mut calls = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find("<tool_call>") {
+        let after = &rest[start + 11..];
+        let Some(end) = after.find("</tool_call>") else { break };
+        let block = &after[..end];
+        rest = &after[end + 12..];
+        if let Some(fpos) = block.find("<function=") {
+            let fafter = &block[fpos + 10..];
+            let Some(fend) = fafter.find('>') else { continue };
+            let name = fafter[..fend].trim().to_string();
+            let mut body = &fafter[fend + 1..];
+            if let Some(fx) = body.find("</function>") {
+                body = &body[..fx];
+            }
+            let mut args = serde_json::Map::new();
+            while let Some(ppos) = body.find("<parameter=") {
+                let pafter = &body[ppos + 11..];
+                let Some(pend) = pafter.find('>') else { break };
+                let key = pafter[..pend].trim().to_string();
+                let mut vrest = &pafter[pend + 1..];
+                if let Some(ls) = vrest.find('\n') {
+                    // The template emits a newline after the opening tag.
+                    if vrest[..ls].trim().is_empty() {
+                        vrest = &vrest[ls + 1..];
+                    }
+                }
+                let Some(ve) = vrest.find("</parameter>") else { break };
+                let raw_val = vrest[..ve].trim_end_matches('\n');
+                body = &vrest[ve + 12..];
+                let parsed: Value = serde_json::from_str(raw_val).unwrap_or_else(|_| Value::String(raw_val.trim().to_string()));
+                args.insert(key, parsed);
+            }
+            if !name.is_empty() {
+                calls.push(ToolCall {
+                    id: format!("call_{}", calls.len() + 1),
+                    name,
+                    arguments: Value::Object(args).to_string(),
+                });
+            }
+        }
+    }
+    calls
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn thinking_split() {
+        let (r, a) = split_thinking("<think>1+1=2</think>2");
+        assert_eq!(r, "1+1=2");
+        assert_eq!(a, "2");
+        let (r2, a2) = split_thinking("plain");
+        assert_eq!(r2, "");
+        assert_eq!(a2, "plain");
+    }
+
+    #[test]
+    fn tool_calls() {
+        let text = "Let me look.<tool_call>\n<function=screenshot>\n</function>\n</tool_call>";
+        let calls = extract_tool_calls(text);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].name, "screenshot");
+        let t2 = "<tool_call><function=mouse><parameter=action>\nclick\n</parameter><parameter=x>\n10\n</parameter></function></tool_call>";
+        let c2 = extract_tool_calls(t2);
+        let v: Value = serde_json::from_str(&c2[0].arguments).unwrap();
+        assert_eq!(v["action"], "click");
+        assert_eq!(v["x"], 10);
+    }
+
+    #[test]
+    fn render_has_structure() {
+        let msgs = vec![
+            BuiltMessage::User { text: "hi".into(), images: vec![] },
+            BuiltMessage::Assistant { text: "hello".into(), tool_call: None },
+        ];
+        let p = render_prompt("sys", &msgs, true);
+        assert!(p.contains("<|im_start|>system\nsys<|im_end|>"));
+        assert!(p.contains("<|im_start|>user\nhi<|im_end|>"));
+        assert!(p.ends_with("<|im_start|>assistant\n<think>\n"));
+    }
+}

@@ -4,7 +4,11 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Cpu,
+  Download,
+  HardDrive,
   KeyRound,
+  LoaderCircle,
   Moon,
   Power,
   Search,
@@ -16,19 +20,25 @@ import {
   Trash2,
   Type,
   X,
+  Zap,
 } from "lucide-react";
-import type { Info, Settings } from "../types";
+import type { EngineStatus, Info, Settings } from "../types";
 import { ENDPOINT_PRESETS, MODEL_CATALOG, MODEL_GROUPS, findModel } from "../lib/models";
 
 interface SettingsPanelProps {
   settings: Settings;
   info: Info;
+  engine: EngineStatus | null;
   desktop: boolean;
   onClose: () => void;
   onUpdate: (patch: Partial<Settings>) => void;
   onAutostart: (enabled: boolean) => void;
   onRename: (name: string) => void;
   onClear: () => void;
+  onEngineDownload: () => void;
+  onEngineCancel: () => void;
+  onEngineLoad: () => void;
+  onEngineUnload: () => void;
 }
 
 interface Anchor {
@@ -115,7 +125,10 @@ function ModelCombobox({
   const totalRows = flat.length + (showCustom ? 1 : 0);
 
   const choose = (id: string, prov?: Settings["provider"]) => {
-    onPick(id, prov);
+    // Picking the Default engine from the catalog also switches provider to "default";
+    // typing a custom id keeps whatever custom provider (openai/anthropic) is active.
+    if (prov) onPick(id, prov);
+    else onPick(id, provider === "default" ? "openai" : provider);
     setOpen(false);
     setQ("");
   };
@@ -170,14 +183,18 @@ function ModelCombobox({
           onKeyDown={onKeyDown}
         />
         <span className="combo-current" aria-hidden={open}>
-          {open ? "" : value}
+          {open ? "" : current?.label ?? value}
         </span>
         <ChevronDown size={16} className={`combo-chev ${open ? "is-open" : ""}`} />
       </div>
       <div className="combo-meta">
-        <span className={`prov-badge prov-${provider}`}>{provider === "anthropic" ? "Anthropic format" : "OpenAI format"}</span>
+        <span className={`prov-badge prov-${provider}`}>
+          {provider === "default" ? "Default engine" : provider === "anthropic" ? "Anthropic format" : "OpenAI format"}
+        </span>
         <span className="combo-hint">
-          {current?.hint ?? (provider === "anthropic" ? "messages API" : "chat completions API")}
+          {provider === "default"
+            ? "SmolVLM-500M vision · 4 loops · 256k ctx"
+            : current?.hint ?? (provider === "anthropic" ? "messages API" : "chat completions API")}
         </span>
       </div>
       <input type="hidden" value={query} readOnly />
@@ -216,10 +233,10 @@ function ModelCombobox({
             data-idx={row}
             className={`combo-opt combo-custom ${row === active ? "is-active" : ""}`}
             onMouseEnter={() => setActive(row)}
-            onClick={() => choose(customValue, provider)}
+            onClick={() => choose(customValue)}
           >
             <span className="combo-opt-label">Use “{customValue}”</span>
-            <span className="combo-opt-hint">custom model id · {provider === "anthropic" ? "Anthropic format" : "OpenAI format"}</span>
+            <span className="combo-opt-hint">custom model id · {provider === "default" ? "Default engine" : provider === "anthropic" ? "Anthropic format" : "OpenAI format"}</span>
           </button>
         )}
         {!grouped.length && !showCustom && <div className="combo-empty">No models match “{q}”.</div>}
@@ -229,9 +246,151 @@ function ModelCombobox({
   );
 }
 
+function fmtBytes(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return "0 MB";
+  if (n >= 1_073_741_824) return `${(n / 1_073_741_824).toFixed(2)} GB`;
+  return `${Math.max(1, Math.round(n / 1_048_576))} MB`;
+}
+
+const ENGINE_STATE_LABEL: Record<string, string> = {
+  unavailable: "No compatible GPU",
+  download: "Models not downloaded",
+  downloading: "Downloading models",
+  loading: "Loading into VRAM",
+  ready: "Ready",
+  error: "Error",
+};
+
+/** Built-in Default engine card: GPU, VRAM budget, models, download / load / unload. */
+function EngineCard({
+  engine,
+  desktop,
+  onDownload,
+  onCancel,
+  onLoad,
+  onUnload,
+}: {
+  engine: EngineStatus;
+  desktop: boolean;
+  onDownload: () => void;
+  onCancel: () => void;
+  onLoad: () => void;
+  onUnload: () => void;
+}) {
+  const gpu = engine.gpu;
+  const pct = engine.totalBytes > 0 ? Math.min(100, Math.round((engine.downloadedBytes / engine.totalBytes) * 100)) : 0;
+  const busy = engine.state === "downloading" || engine.state === "loading";
+  const stateLabel = ENGINE_STATE_LABEL[engine.state] ?? engine.state;
+  const tone =
+    engine.state === "ready" ? "ok" : engine.state === "error" || engine.state === "unavailable" ? "bad" : engine.state === "download" ? "warn" : "busy";
+  const canManage = desktop;
+
+  return (
+    <div className={`engine-card tone-${tone}`}>
+      <div className="engine-head">
+        <div className="engine-gpu">
+          <Cpu size={14} />
+          <div>
+            <div className="engine-gpu-name">{gpu ? gpu.name : "No Vulkan GPU detected"}</div>
+            <div className="engine-gpu-arch">
+              {gpu ? gpu.arch : "A Vulkan-capable GPU is required"}
+              {gpu && <> · {gpu.vramMb >= 1024 ? `${(gpu.vramMb / 1024).toFixed(1)} GB` : `${gpu.vramMb} MB`} VRAM</>}
+            </div>
+          </div>
+        </div>
+        <span className={`engine-state tone-${tone}`}>
+          {busy ? <LoaderCircle size={12} className="spin" /> : <Zap size={12} />}
+          {stateLabel}
+        </span>
+      </div>
+
+      <div className="engine-specs">
+        <span>
+          <Zap size={12} /> {engine.loops}× loop
+        </span>
+        <span>
+          <HardDrive size={12} /> {Math.round(engine.ctx / 1024)}k ctx
+        </span>
+        <span>q8 / {gpu?.tuned ? "q8" : "f16"} KV</span>
+        <span className={gpu?.tuned ? "tuned" : ""}>{gpu?.tuned ? "RX 9070 XT tuned kernels" : "Vulkan path"}</span>
+      </div>
+
+      <p className="engine-detail">{engine.detail}</p>
+
+      {(engine.state === "downloading" || engine.state === "download") && (
+        <div className="engine-progress">
+          <div className="engine-bar">
+            <div className="engine-bar-fill" style={{ width: `${engine.state === "downloading" ? pct : 0}%` }} />
+          </div>
+          <div className="engine-progress-meta">
+            <span>
+              {fmtBytes(engine.downloadedBytes)} / {fmtBytes(engine.totalBytes)} ({pct}%)
+            </span>
+            <span>{engine.missing.length ? `${engine.missing.length} files left` : ""}</span>
+          </div>
+        </div>
+      )}
+
+      <div className="engine-models">
+        <div className="engine-model">
+          <span>Text</span>
+          <strong>Dory2.0-4B · Q8_0</strong>
+        </div>
+        <div className="engine-model">
+          <span>Vision</span>
+          <strong>SmolVLM-500M-Instruct · Q8_0 + f16 mmproj</strong>
+        </div>
+        <div className="engine-model">
+          <span>Placement</span>
+          <strong>Both models fully in VRAM</strong>
+        </div>
+      </div>
+
+      {engine.error && <div className="engine-error">{engine.error}</div>}
+
+      {canManage && (
+        <div className="engine-actions">
+          {(engine.state === "download" || engine.state === "downloading" || engine.state === "error") && !engine.loaded && (
+            <>
+              {engine.state === "downloading" ? (
+                <button type="button" className="mini-btn" onClick={onCancel}>
+                  <X size={13} /> Cancel
+                </button>
+              ) : (
+                <button type="button" className="mini-btn primary" onClick={onDownload} disabled={!gpu || gpu.vramMb < engine.requiredVramMb}>
+                  <Download size={13} /> Download models ({fmtBytes(engine.totalBytes)})
+                </button>
+              )}
+            </>
+          )}
+          {engine.state === "ready" && gpu && (
+            <>
+              <button type="button" className="mini-btn primary" onClick={onLoad} disabled={busy || engine.loaded}>
+                <Zap size={13} /> {engine.loaded ? "Loaded in VRAM" : "Load into VRAM"}
+              </button>
+              <button type="button" className="mini-btn" onClick={onUnload} disabled={busy || !engine.loaded}>
+                Unload
+              </button>
+            </>
+          )}
+          {gpu && gpu.vramMb < engine.requiredVramMb && engine.state !== "ready" && (
+            <span className="engine-warn">
+              Needs a GPU with {Math.round(engine.requiredVramMb / 1024)} GB VRAM (found {gpu.vramMb} MB). Use Custom instead.
+            </span>
+          )}
+        </div>
+      )}
+      <div className="engine-dir" title={engine.modelDir}>
+        {engine.modelDir}
+      </div>
+    </div>
+  );
+}
+
 export function SettingsPanel({
   settings,
   info,
+  engine,
   desktop,
   anchor,
   onClose,
@@ -239,6 +398,10 @@ export function SettingsPanel({
   onAutostart,
   onRename,
   onClear,
+  onEngineDownload,
+  onEngineCancel,
+  onEngineLoad,
+  onEngineUnload,
 }: Props) {
   const [query, setQuery] = useState("");
   const [qr, setQr] = useState<string>("");
@@ -290,7 +453,29 @@ export function SettingsPanel({
   const q = query.trim().toLowerCase();
   const match = (...texts: string[]) => !q || texts.some((t) => t.toLowerCase().includes(q));
 
-  const showModel = match("model", "ai model", "provider", "openai", "anthropic", "base url", "endpoint", "api key", "combobox");
+  const showModel = match(
+    "model",
+    "ai model",
+    "provider",
+    "custom",
+    "default",
+    "engine",
+    "gpu",
+    "vram",
+    "dory",
+    "smolvlm",
+    "dory2",
+    "download",
+    "local",
+    "built-in",
+    "builtin",
+    "openai",
+    "anthropic",
+    "base url",
+    "endpoint",
+    "api key",
+    "combobox",
+  );
   const showTheme = match("theme", "dark", "light", "appearance", "mode");
   const showStartup = match("startup", "autostart", "auto start", "launch", "boot", "desktop start");
   const showName = match("name", "agent name", "kitkat", "identity");
@@ -403,7 +588,9 @@ export function SettingsPanel({
                     <button type="button" className="mini-btn" onClick={() => void copyUrl()}>
                       {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy link"}
                     </button>
-                    <span className="qr-proto">{settings.provider === "anthropic" ? "Anthropic" : "OpenAI"} format</span>
+                    <span className="qr-proto">
+                      {settings.provider === "default" ? "Built-in engine" : (settings.provider === "anthropic" ? "Anthropic" : "OpenAI") + " format"}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -416,6 +603,48 @@ export function SettingsPanel({
               <div className="set-label">
                 <Sparkles size={14} /> AI model
               </div>
+              <div className="seg" role="radiogroup" aria-label="AI source">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.provider === "default"}
+                  className={`seg-btn ${settings.provider === "default" ? "is-on" : ""}`}
+                  onClick={() => onUpdate({ provider: "default", model: findModel("dory2.0-4b")?.id ?? settings.model })}
+                >
+                  Default · built-in
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.provider !== "default"}
+                  className={`seg-btn ${settings.provider !== "default" ? "is-on" : ""}`}
+                  onClick={() => {
+                    if (settings.provider === "default") onUpdate({ provider: "openai", model: "default", baseUrl: "http://localhost:8080" });
+                  }}
+                >
+                  Custom
+                </button>
+              </div>
+
+              {settings.provider === "default" ? (
+                <>
+                  {engine ? (
+                    <EngineCard
+                      engine={engine}
+                      desktop={desktop}
+                      onDownload={onEngineDownload}
+                      onCancel={onEngineCancel}
+                      onLoad={onEngineLoad}
+                      onUnload={onEngineUnload}
+                    />
+                  ) : (
+                    <div className="engine-card tone-idle">
+                      <p className="engine-detail">Connecting to the engine…</p>
+                    </div>
+                  )}
+                </>
+              ) : null}
+
               <div className="combo-anchor">
                 <ModelCombobox
                   value={settings.model}
@@ -424,8 +653,8 @@ export function SettingsPanel({
                   onPick={(id, prov) => onUpdate(prov && prov !== settings.provider ? { model: id, provider: prov } : { model: id })}
                 />
               </div>
-              <div className="set-sub">Format</div>
-              <div className="seg" role="radiogroup" aria-label="Model API format">
+              <div className="set-sub">Custom endpoint</div>
+              <div className="seg" role="radiogroup" aria-label="Custom model API format">
                 <button
                   type="button"
                   role="radio"

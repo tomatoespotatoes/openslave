@@ -1,3 +1,4 @@
+mod engine;
 mod llm;
 mod server;
 mod settings;

@@ -91,6 +91,8 @@ pub struct StateSnapshot {
     /// True inside the desktop Tauri window, false when served to a phone browser.
     pub desktop: bool,
     pub app_version: String,
+    /// State of the built-in Default AI engine (GPU, models, download progress).
+    pub engine: crate::engine::EngineStatus,
 }
 
 pub struct Inner {
@@ -105,6 +107,7 @@ pub struct Inner {
     pub info: RwLock<Info>,
     pub server_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
     pub app: std::sync::OnceLock<tauri::AppHandle>,
+    pub engine: crate::engine::EngineManager,
 }
 
 #[derive(Clone)]
@@ -130,6 +133,7 @@ impl AppState {
                 m
             })
             .collect();
+        let engine = crate::engine::EngineManager::new(data_dir.clone());
         Self(Arc::new(Inner {
             settings: RwLock::new(settings),
             messages: RwLock::new(messages),
@@ -142,6 +146,7 @@ impl AppState {
             info: RwLock::new(info),
             server_task: Mutex::new(None),
             app: std::sync::OnceLock::new(),
+            engine,
         }))
     }
 
@@ -195,7 +200,12 @@ impl AppState {
             info: self.info(),
             desktop,
             app_version: env!("CARGO_PKG_VERSION").to_string(),
+            engine: self.0.engine.status(),
         }
+    }
+
+    pub fn engine(&self) -> &crate::engine::EngineManager {
+        &self.0.engine
     }
 
     pub fn save_settings(&self, s: &Settings) {

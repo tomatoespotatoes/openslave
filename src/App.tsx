@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Settings as SettingsIcon, X } from "lucide-react";
 import { api } from "./api";
-import type { AppEvent, Attachment, Info, Message, PendingConfirm, Settings, StateSnapshot, Status } from "./types";
+import type { AppEvent, Attachment, EngineStatus, Info, Message, PendingConfirm, Settings, StateSnapshot, Status } from "./types";
 import { Mascot } from "./components/Mascot";
 import { ChatHistory } from "./components/ChatHistory";
 import { Composer } from "./components/Composer";
@@ -11,15 +11,15 @@ const DEFAULT_SETTINGS: Settings = {
   agentName: "KitKat",
   theme: "light",
   autostart: true,
-  provider: "openai",
+  provider: "default",
   baseUrl: "http://localhost:8080",
   apiKey: "",
-  model: "default",
+  model: "dory2.0-4b",
   systemPrompt: "",
   desktopControl: true,
   port: 7452,
 };
-const DEFAULT_INFO: Info = { tailscaleIp: "100.64.0.1", port: 7452, url: "http://100.64.0.1:7452", version: "1.0.0", platform: "windows" };
+const DEFAULT_INFO: Info = { tailscaleIp: "100.64.0.1", port: 7452, url: "http://100.64.0.1:7452", version: "1.1.0", platform: "windows" };
 
 type PanelState = "open" | "closing" | "closed";
 
@@ -30,6 +30,7 @@ export default function App() {
   const [status, setStatus] = useState<Status>({ generating: false, activity: null, generatingId: null });
   const [pending, setPending] = useState<PendingConfirm[]>([]);
   const [info, setInfo] = useState<Info>(DEFAULT_INFO);
+  const [engine, setEngine] = useState<EngineStatus | null>(null);
   const [desktop, setDesktop] = useState(tauri);
   const [panel, setPanel] = useState<PanelState>(tauri ? "closed" : "open");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -64,6 +65,7 @@ export default function App() {
       return [...snap.pendingConfirms, ...p.filter((c) => !ids.has(c.id))];
     });
     setInfo(snap.info);
+    if (snap.engine) setEngine(snap.engine);
     setDesktop(snap.desktop || api.isTauri());
   }, []);
 
@@ -126,6 +128,9 @@ export default function App() {
         break;
       case "info":
         setInfo(ev.payload);
+        break;
+      case "engine":
+        setEngine(ev.payload);
         break;
       case "confirm_request":
         setPending((p) => (p.some((c) => c.id === ev.payload.id) ? p : [...p, ev.payload]));
@@ -281,6 +286,12 @@ export default function App() {
     if (!res.ok) showToast(res.error || "Could not clear history");
   };
 
+  const engineAction = async (fn: () => Promise<{ ok: boolean; error?: string }>) => {
+    if (isRemote) return remoteWarn();
+    const res = await fn().catch((e) => ({ ok: false, error: String(e) }));
+    if (!res.ok && res.error) showToast(res.error);
+  };
+
   const openSettings = (e: React.MouseEvent<HTMLButtonElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     setGearAnchor({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
@@ -366,12 +377,17 @@ export default function App() {
           anchor={gearAnchor}
           settings={settings}
           info={info}
+          engine={engine}
           desktop={desktop}
           onClose={() => setSettingsOpen(false)}
           onUpdate={(p) => void updateSettings(p)}
           onAutostart={(v) => void toggleAutostart(v)}
           onRename={(v) => void rename(v)}
           onClear={() => void clearHistory()}
+          onEngineDownload={() => void engineAction(() => api.engineDownload())}
+          onEngineCancel={() => void engineAction(() => api.engineCancel())}
+          onEngineLoad={() => void engineAction(() => api.engineLoad())}
+          onEngineUnload={() => void engineAction(() => api.engineUnload())}
         />
       )}
 

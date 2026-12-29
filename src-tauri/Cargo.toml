@@ -1,6 +1,6 @@
 [package]
 name = "openslave"
-version = "1.0.0"
+version = "1.1.0"
 description = "OpenSlave — a tray-resident desktop agent with a side-docked card"
 authors = ["tomatoespotatoes"]
 edition = "2021"
@@ -35,11 +35,14 @@ xcap = "0.8"
 image = { version = "0.25", default-features = false, features = ["png"] }
 open = "5"
 if-addrs = "0.13"
+libloading = "0.8"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [
   "Win32_Foundation",
   "Win32_System_Threading",
+  "Win32_System_Registry",
+  "Win32_System_SystemInformation",
   "Win32_UI_WindowsAndMessaging",
   "Win32_UI_Shell",
   "Win32_Graphics_Gdi",
