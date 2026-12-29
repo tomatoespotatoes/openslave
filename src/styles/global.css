@@ -1,0 +1,154 @@
+/* ==========================================================================
+   OpenSlave — design tokens and base styles
+   World: a clean white squircle card that lives at the left edge of the
+   screen. Pure monochrome: ink black, paper white, and one off-black tone
+   for agent cards. Dark mode flips every color and snaps (no transition).
+   ========================================================================== */
+
+:root {
+  --bg: #ffffff;
+  --fg: #0a0a0a;
+  --fg-soft: #3d3d3d;
+  --fg-faint: #8a8a8a;
+  --muted: #f1f1f0;
+  --muted-2: #e7e7e5;
+  --line: rgba(10, 10, 10, 0.08);
+  --line-strong: rgba(10, 10, 10, 0.18);
+  --card: #ffffff;
+  --agent: #151515;
+  --agent-2: #1d1d1d;
+  --agent-fg: #ffffff;
+  --agent-faint: #b9b9b9;
+  --orb: #0a0a0a;
+  --orb-eye: #ffffff;
+  --orb-pupil: #050505;
+  --send-bg: #0a0a0a;
+  --send-fg: #ffffff;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.12);
+  --focus: rgba(10, 10, 10, 0.5);
+  --danger: #b42318;
+  --ok: #1a7f37;
+
+  --radius-card: 44px;
+  --radius-card-mobile: 28px;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Inter", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b0b0c;
+  --fg: #f5f5f5;
+  --fg-soft: #d0d0d0;
+  --fg-faint: #8f8f8f;
+  --muted: #1a1a1c;
+  --muted-2: #242426;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.22);
+  --card: #0b0b0c;
+  --agent: #f2f2f2;
+  --agent-2: #fafafa;
+  --agent-fg: #0a0a0a;
+  --agent-faint: #5a5a5a;
+  --orb: #f5f5f5;
+  --orb-eye: #0a0a0a;
+  --orb-pupil: #ffffff;
+  --send-bg: #f5f5f5;
+  --send-fg: #0a0a0a;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.5);
+  --focus: rgba(255, 255, 255, 0.6);
+  --danger: #ff6b5e;
+  --ok: #4ade80;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+body {
+  overflow: hidden;
+}
+
+#root {
+  height: 100%;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* The composer input draws its own focus ring on the pill container. */
+.composer-input:focus-visible {
+  outline: none;
+}
+
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+/* Theme snap: nothing animates color changes. */
+:root.snap *,
+:root.snap *::before,
+:root.snap *::after {
+  transition: none !important;
+}
+
+/* Scrollbars inside the history */
+.history::-webkit-scrollbar {
+  width: 6px;
+}
+.history::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+}
+.history::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

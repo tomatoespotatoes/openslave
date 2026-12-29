@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Frontend build output (embedded into the Rust binary at build time)
+dist/
+
+# Rust / Tauri build output
+src-tauri/target/
+src-tauri/gen/
+
+# QA scratch output (screenshots kept for docs live in docs/images)
+qa/shots/
+
+# Local data & logs
+*.log
+.DS_Store
+Thumbs.db
