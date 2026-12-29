@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { FileText, Image as ImageIcon, RotateCcw } from "lucide-react";
 import type { Message, PendingConfirm } from "../types";
 import { MessageContent } from "./MessageContent";
 import { Receipt } from "./Receipt";
@@ -17,10 +16,10 @@ interface ChatHistoryProps {
 
 const EMPTY_LINES = [
   "Hi, I'm here.",
-  "Tap the orb, or just start typing.",
+  "Tap the ball, or just start typing.",
   "I can look at your screen and use your PC for you.",
   "Payments always ask me first.",
-  "Try: “What's on my screen right now?”",
+  'Try: "What\'s on my screen right now?"',
 ];
 
 function EmptyState({ agentName }: { agentName: string }) {
@@ -101,7 +100,6 @@ export function ChatHistory({ messages, generating, pendingConfirms, now, agentN
                             <img key={a.id} src={a.data} alt={a.name} className="att-img" loading="lazy" />
                           ) : (
                             <span key={a.id} className="att-file">
-                              {a.kind === "text" ? <FileText size={13} /> : <ImageIcon size={13} />}
                               {a.name}
                             </span>
                           ),
@@ -120,18 +118,9 @@ export function ChatHistory({ messages, generating, pendingConfirms, now, agentN
             return (
               <div className="row row-agent" key={m.id}>
                 <div className={`agent-card ${m.error ? "is-error" : ""}`}>
-                  {m.activity && m.activity.length > 0 && !isStreamingEmpty && (
-                    <div className="activity">
-                      {m.activity.slice(-3).map((a, i) => (
-                        <span className="activity-chip" key={i}>
-                          {a.summary}
-                        </span>
-                      ))}
-                    </div>
-                  )}
                   {isStreamingEmpty ? (
                     <div className="typing" aria-label={`${agentName} is working`}>
-                      {m.activity && m.activity.length > 0 ? m.activity[m.activity.length - 1].summary : "Thinking"}
+                      Thinking
                       <span className="dots">
                         <i />
                         <i />
@@ -152,7 +141,7 @@ export function ChatHistory({ messages, generating, pendingConfirms, now, agentN
                       if (lastUser) onRetry(lastUser.content);
                     }}
                   >
-                    <RotateCcw size={13} /> Try again
+                    Try again
                   </button>
                 )}
               </div>

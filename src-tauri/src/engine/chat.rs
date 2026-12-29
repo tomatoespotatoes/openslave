@@ -20,7 +20,7 @@ pub enum BuiltMessage {
 
 pub fn system_prompt(settings_prompt: &str, agent_name: &str, tools_enabled: bool) -> String {
     let mut p = format!(
-        "{}\n\nYou are {}. Today is {}. Answer in plain text; when you use a tool write the tool call as <tool_call>...</tool_call> using the tool definitions given below. Put your reasoning inside <think>...</think> and then give the user-facing answer.",
+        "{}\n\nYou are {}. Today is {}. Answer in plain text; when you use a tool write the tool call as <tool_call>...</tool_call> using the tool definitions given below. Put your reasoning inside <think>...</think> and then give the user-facing answer. The user only sees the user-facing answer, never your reasoning or tool calls. Never use em dashes. Do not use emojis unless the user explicitly asks for them.",
         settings_prompt.trim(),
         agent_name,
         chrono::Local::now().format("%Y-%m-%d %H:%M")
@@ -134,22 +134,30 @@ pub fn render_prompt(system: &str, msgs: &[BuiltMessage], thinking: bool) -> Str
 }
 
 /// Strip `<think>...</think>` sections from model output, returning (reasoning, answer).
+/// Dory2 is prompted with an open `<think>` block, so the raw output may start
+/// with unlabeled reasoning that ends at the first `</think>` tag.
 pub fn split_thinking(raw: &str) -> (String, String) {
     let mut reasoning = String::new();
     let mut answer = String::new();
     let mut rest = raw;
+    let mut in_think = false;
     loop {
-        if let Some(start) = rest.find("<think>") {
-            answer.push_str(&rest[..start]);
-            let after = &rest[start + 7..];
-            if let Some(end) = after.find("</think>") {
-                reasoning.push_str(&after[..end]);
-                rest = &after[end + 8..];
+        if in_think {
+            if let Some(end) = rest.find("</think>") {
+                reasoning.push_str(&rest[..end]);
+                rest = &rest[end + 8..];
+                in_think = false;
             } else {
-                reasoning.push_str(after);
+                reasoning.push_str(rest);
                 break;
             }
+        } else if let Some(start) = rest.find("<think>") {
+            answer.push_str(&rest[..start]);
+            rest = &rest[start + 7..];
+            in_think = true;
         } else if let Some(end) = rest.find("</think>") {
+            // The prompt opened the think block; everything before the closing
+            // tag is reasoning.
             reasoning.push_str(&rest[..end]);
             rest = &rest[end + 8..];
         } else {
@@ -161,6 +169,42 @@ pub fn split_thinking(raw: &str) -> (String, String) {
         reasoning.push('\n');
     }
     (reasoning.trim().to_string(), answer.trim().to_string())
+}
+
+/// The visible answer while the model is still generating: nothing until a
+/// `</think>` closing tag has been produced, then everything after it.
+/// `opened_think` is true when the prompt ends with an open `<think>` block.
+pub fn streaming_answer(raw: &str, opened_think: bool) -> String {
+    if let Some(end) = raw.rfind("</think>") {
+        return raw[end + 8..].trim_start().to_string();
+    }
+    if opened_think {
+        return String::new();
+    }
+    // No closing tag yet. Hide a partially streamed "<think>" opener.
+    if let Some(start) = raw.find("<think>") {
+        return raw[..start].trim().to_string();
+    }
+    raw.trim().to_string()
+}
+
+/// Remove `<tool_call>...</tool_call>` blocks and stray tags from visible text.
+pub fn strip_tool_calls(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(start) = rest.find("<tool_call>") {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 11..];
+        if let Some(end) = after.find("</tool_call>") {
+            rest = &after[end + 12..];
+        } else {
+            rest = "";
+            break;
+        }
+    }
+    out.push_str(rest);
+    let out = out.replace("<|im_end|>", "").replace("<|im_start|>", "");
+    out.trim().to_string()
 }
 
 /// Parse `<tool_call><function=name><parameter=k>v</parameter></function></tool_call>` blocks.
@@ -222,6 +266,25 @@ mod tests {
         let (r2, a2) = split_thinking("plain");
         assert_eq!(r2, "");
         assert_eq!(a2, "plain");
+        // Opened think block with no opening tag: all reasoning before </think>.
+        let (r3, a3) = split_thinking("The user asks. I'll answer.</think>The answer is 2.");
+        assert_eq!(r3, "The user asks. I'll answer.");
+        assert_eq!(a3, "The answer is 2.");
+    }
+
+    #[test]
+    fn stream_answer_hides_reasoning() {
+        assert_eq!(streaming_answer("The user is asking", true), "");
+        assert_eq!(streaming_answer("reason</think>", true), "");
+        assert_eq!(streaming_answer("reason</think>The answer", true), "The answer");
+        assert_eq!(streaming_answer("reason</think>The answer", false), "The answer");
+        assert_eq!(streaming_answer("plain answer", false), "plain answer");
+    }
+
+    #[test]
+    fn strips_tool_call_xml() {
+        let t = "Let me look.<tool_call>\n<function=screenshot>\n</function>\n</tool_call>";
+        assert_eq!(strip_tool_calls(t), "Let me look.");
     }
 
     #[test]

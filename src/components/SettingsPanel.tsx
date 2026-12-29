@@ -1,27 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
-import {
-  Check,
-  ChevronDown,
-  Copy,
-  Cpu,
-  Download,
-  HardDrive,
-  KeyRound,
-  LoaderCircle,
-  Moon,
-  Power,
-  Search,
-  Server,
-  Smartphone,
-  Sparkles,
-  Sun,
-  Terminal,
-  Trash2,
-  Type,
-  X,
-  Zap,
-} from "lucide-react";
+import { X } from "lucide-react";
 import type { EngineStatus, Info, Settings } from "../types";
 import { ENDPOINT_PRESETS, MODEL_CATALOG, MODEL_GROUPS, findModel } from "../lib/models";
 
@@ -41,13 +20,8 @@ interface SettingsPanelProps {
   onEngineUnload: () => void;
 }
 
-interface Anchor {
-  x: number;
-  y: number;
-}
-
 interface Props extends SettingsPanelProps {
-  anchor: Anchor;
+  anchor?: { x: number; y: number };
 }
 
 function highlight(text: string, query: string) {
@@ -185,7 +159,7 @@ function ModelCombobox({
         <span className="combo-current" aria-hidden={open}>
           {open ? "" : current?.label ?? value}
         </span>
-        <ChevronDown size={16} className={`combo-chev ${open ? "is-open" : ""}`} />
+        <span className={`combo-chev ${open ? "is-open" : ""}`} aria-hidden="true" />
       </div>
       <div className="combo-meta">
         <span className={`prov-badge prov-${provider}`}>
@@ -219,7 +193,7 @@ function ModelCombobox({
                 >
                   <span className="combo-opt-label">{hi(m.label)}</span>
                   {m.hint && <span className="combo-opt-hint">{hi(m.hint)}</span>}
-                  {m.id === value && m.provider === provider && <Check size={14} />}
+                  {m.id === value && m.provider === provider && <span className="combo-opt-on">selected</span>}
                 </button>
               );
             })}
@@ -235,11 +209,11 @@ function ModelCombobox({
             onMouseEnter={() => setActive(row)}
             onClick={() => choose(customValue)}
           >
-            <span className="combo-opt-label">Use “{customValue}”</span>
-            <span className="combo-opt-hint">custom model id · {provider === "default" ? "Default engine" : provider === "anthropic" ? "Anthropic format" : "OpenAI format"}</span>
+            <span className="combo-opt-label">Use "{customValue}"</span>
+            <span className="combo-opt-hint">custom model id, {provider === "default" ? "Default engine" : provider === "anthropic" ? "Anthropic format" : "OpenAI format"}</span>
           </button>
         )}
-        {!grouped.length && !showCustom && <div className="combo-empty">No models match “{q}”.</div>}
+        {!grouped.length && !showCustom && <div className="combo-empty">No models match "{q}".</div>}
       </div>
     )}
     </>
@@ -289,7 +263,6 @@ function EngineCard({
     <div className={`engine-card tone-${tone}`}>
       <div className="engine-head">
         <div className="engine-gpu">
-          <Cpu size={14} />
           <div>
             <div className="engine-gpu-name">{gpu ? gpu.name : "No Vulkan GPU detected"}</div>
             <div className="engine-gpu-arch">
@@ -299,18 +272,14 @@ function EngineCard({
           </div>
         </div>
         <span className={`engine-state tone-${tone}`}>
-          {busy ? <LoaderCircle size={12} className="spin" /> : <Zap size={12} />}
+          {busy ? <span className="spin" aria-hidden="true" /> : null}
           {stateLabel}
         </span>
       </div>
 
       <div className="engine-specs">
-        <span>
-          <Zap size={12} /> {engine.loops}× loop
-        </span>
-        <span>
-          <HardDrive size={12} /> {Math.round(engine.ctx / 1024)}k ctx
-        </span>
+        <span>{engine.loops}x loop</span>
+        <span>{Math.round(engine.ctx / 1024)}k ctx</span>
         <span>q8 / {gpu?.tuned ? "q8" : "f16"} KV</span>
         <span className={gpu?.tuned ? "tuned" : ""}>{gpu?.tuned ? "RX 9070 XT tuned kernels" : "Vulkan path"}</span>
       </div>
@@ -354,11 +323,11 @@ function EngineCard({
             <>
               {engine.state === "downloading" ? (
                 <button type="button" className="mini-btn" onClick={onCancel}>
-                  <X size={13} /> Cancel
+                  Cancel
                 </button>
               ) : (
                 <button type="button" className="mini-btn primary" onClick={onDownload} disabled={!gpu || gpu.vramMb < engine.requiredVramMb}>
-                  <Download size={13} /> Download models ({fmtBytes(engine.totalBytes)})
+                  Download models ({fmtBytes(engine.totalBytes)})
                 </button>
               )}
             </>
@@ -366,7 +335,7 @@ function EngineCard({
           {engine.state === "ready" && gpu && (
             <>
               <button type="button" className="mini-btn primary" onClick={onLoad} disabled={busy || engine.loaded}>
-                <Zap size={13} /> {engine.loaded ? "Loaded in VRAM" : "Load into VRAM"}
+                {engine.loaded ? "Loaded in VRAM" : "Load into VRAM"}
               </button>
               <button type="button" className="mini-btn" onClick={onUnload} disabled={busy || !engine.loaded}>
                 Unload
@@ -392,7 +361,6 @@ export function SettingsPanel({
   info,
   engine,
   desktop,
-  anchor,
   onClose,
   onUpdate,
   onAutostart,
@@ -414,14 +382,6 @@ export function SettingsPanel({
   const [confirmClear, setConfirmClear] = useState(false);
   const [showKey, setShowKey] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
-
-  // Geometry: the panel grows out of the gear press point.
-  const vw = typeof window !== "undefined" ? window.innerWidth : 430;
-  const vh = typeof window !== "undefined" ? window.innerHeight : 760;
-  const W = Math.min(392, vw - 20);
-  const H = Math.min(660, vh - 20);
-  const left = Math.min(Math.max(anchor.x - W * 0.5, 10), vw - W - 10);
-  const top = Math.min(Math.max(anchor.y - 14, 10), vh - H - 10);
 
   const url = `http://${info.tailscaleIp}:${info.port}`;
 
@@ -510,10 +470,6 @@ export function SettingsPanel({
     if (promptDraft !== settings.systemPrompt) onUpdate({ systemPrompt: promptDraft });
   };
 
-  const originX = anchor.x - left;
-  const originY = anchor.y - top;
-  const panelScale = Math.max(0.32, Math.min(0.75, 64 / Math.max(W, H)));
-
   return (
     <div className="settings-layer" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
@@ -522,39 +478,27 @@ export function SettingsPanel({
         role="dialog"
         aria-modal="true"
         aria-label="Settings"
-        style={
-          {
-            left,
-            top,
-            width: W,
-            height: H,
-            "--ox": `${originX}px`,
-            "--oy": `${originY}px`,
-            "--ps": panelScale,
-          } as React.CSSProperties
-        }
       >
         <div className="settings-head">
           <div className="settings-title">
             <h2>Settings</h2>
             <span className="settings-sub">OpenSlave {info.version}</span>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close settings">
+          <button type="button" className="icon-btn close-btn" onClick={onClose} aria-label="Close settings">
             <X size={18} />
           </button>
         </div>
 
         {!desktop && (
           <div className="remote-note" role="status">
-            <Smartphone size={14} /> Viewing from your phone — settings can only be changed on the desktop.
+            Viewing from your phone, settings can only be changed on the desktop.
           </div>
         )}
 
         <div className="search-wrap">
-          <Search size={16} className="search-ico" />
           <input
             className="search-input"
-            placeholder="Search settings…"
+            placeholder="Search settings"
             value={query}
             autoFocus
             onChange={(e) => setQuery(e.target.value)}
@@ -573,12 +517,10 @@ export function SettingsPanel({
             <section className="set-section stagger" style={{ "--i": 0 } as React.CSSProperties}>
               <div className="qr-card">
                 <div className="qr-box">
-                  {qr ? <img src={qr} alt={`QR code for ${url}`} width={112} height={112} /> : <span className="qr-load">{qrError ?? "…"}</span>}
+                  {qr ? <img src={qr} alt={`QR code for ${url}`} width={112} height={112} /> : <span className="qr-load">{qrError ?? "Loading"}</span>}
                 </div>
                 <div className="qr-text">
-                  <div className="qr-kicker">
-                    <Smartphone size={13} /> Open on your phone
-                  </div>
+                  <div className="qr-kicker">Open on your phone</div>
                   <div className="qr-url">
                     {info.tailscaleIp}
                     <span>:{info.port}</span>
@@ -586,7 +528,7 @@ export function SettingsPanel({
                   <p className="qr-help">Scan to open this exact card on your phone over Tailscale. It connects to your Tailscale IP, not the web.</p>
                   <div className="qr-actions">
                     <button type="button" className="mini-btn" onClick={() => void copyUrl()}>
-                      {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy link"}
+                      {copied ? "Copied" : "Copy link"}
                     </button>
                     <span className="qr-proto">
                       {settings.provider === "default" ? "Built-in engine" : (settings.provider === "anthropic" ? "Anthropic" : "OpenAI") + " format"}
@@ -600,9 +542,7 @@ export function SettingsPanel({
           {/* --- Model --- */}
           {showModel && (
             <section className="set-section stagger" style={{ "--i": 1 } as React.CSSProperties}>
-              <div className="set-label">
-                <Sparkles size={14} /> AI model
-              </div>
+              <div className="set-label">AI model</div>
               <div className="seg" role="radiogroup" aria-label="AI source">
                 <button
                   type="button"
@@ -611,7 +551,7 @@ export function SettingsPanel({
                   className={`seg-btn ${settings.provider === "default" ? "is-on" : ""}`}
                   onClick={() => onUpdate({ provider: "default", model: findModel("dory2.0-4b")?.id ?? settings.model })}
                 >
-                  Default · built-in
+                  Default, built-in
                 </button>
                 <button
                   type="button"
@@ -639,7 +579,7 @@ export function SettingsPanel({
                     />
                   ) : (
                     <div className="engine-card tone-idle">
-                      <p className="engine-detail">Connecting to the engine…</p>
+                      <p className="engine-detail">Connecting to the engine...</p>
                     </div>
                   )}
                 </>
@@ -675,9 +615,7 @@ export function SettingsPanel({
                 </button>
               </div>
               <label className="set-field">
-                <span>
-                  <Server size={13} /> Base URL
-                </span>
+                <span>Base URL</span>
                 <input
                   className="field"
                   value={urlDraft}
@@ -705,7 +643,7 @@ export function SettingsPanel({
               </div>
               <label className="set-field">
                 <span>
-                  <KeyRound size={13} /> API key <em>optional for local servers</em>
+                  API key <em>optional for local servers</em>
                 </span>
                 <div className="key-row">
                   <input
@@ -715,7 +653,7 @@ export function SettingsPanel({
                     onChange={(e) => setKeyDraft(e.target.value)}
                     onBlur={commitKey}
                     onKeyDown={(e) => e.key === "Enter" && commitKey()}
-                    placeholder="sk-…"
+                    placeholder="sk-..."
                     spellCheck={false}
                     autoComplete="off"
                   />
@@ -732,20 +670,18 @@ export function SettingsPanel({
             <section className="set-section stagger" style={{ "--i": 2 } as React.CSSProperties}>
               <div className="set-row">
                 <div>
-                  <div className="set-label">
-                    {settings.theme === "dark" ? <Moon size={14} /> : <Sun size={14} />} Theme
-                  </div>
-                  <div className="set-help">Light by default. Dark flips every color and snaps — no fade.</div>
+                  <div className="set-label">Theme</div>
+                  <div className="set-help">Light by default. Dark flips every color and snaps, with no fade.</div>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={settings.theme === "dark"}
                   aria-label="Dark mode"
-                  className={`snap-toggle ${settings.theme === "dark" ? "is-dark" : ""}`}
+                  className={`switch ${settings.theme === "dark" ? "is-on" : ""}`}
                   onClick={() => onUpdate({ theme: settings.theme === "dark" ? "light" : "dark" })}
                 >
-                  <span className="snap-knob">{settings.theme === "dark" ? <Moon size={13} /> : <Sun size={13} />}</span>
+                  <span className="switch-knob" />
                 </button>
               </div>
             </section>
@@ -756,9 +692,7 @@ export function SettingsPanel({
             <section className="set-section stagger" style={{ "--i": 3 } as React.CSSProperties}>
               <div className="set-row">
                 <div>
-                  <div className="set-label">
-                    <Power size={14} /> Start with desktop
-                  </div>
+                  <div className="set-label">Start with desktop</div>
                   <div className="set-help">OpenSlave lives in the tray and starts when Windows starts.</div>
                 </div>
                 <button
@@ -779,9 +713,7 @@ export function SettingsPanel({
           {showName && (
             <section className="set-section stagger" style={{ "--i": 4 } as React.CSSProperties}>
               <label className="set-field">
-                <span>
-                  <Type size={13} /> Agent name
-                </span>
+                <span>Agent name</span>
                 <input
                   className="field"
                   value={nameDraft}
@@ -800,11 +732,9 @@ export function SettingsPanel({
             <section className="set-section stagger" style={{ "--i": 5 } as React.CSSProperties}>
               <div className="set-row">
                 <div>
-                  <div className="set-label">
-                    <Terminal size={14} /> Desktop control
-                  </div>
+                  <div className="set-label">Desktop control</div>
                   <div className="set-help">
-                    openSkydive-style tools: screenshot, mouse, keyboard, clipboard, commands, files. Payments always ask first.
+                    Screen, mouse, keyboard, clipboard, commands and files. Payments always ask first.
                   </div>
                 </div>
                 <button
@@ -840,9 +770,7 @@ export function SettingsPanel({
           {/* --- Server info --- */}
           {showServer && (
             <section className="set-section stagger" style={{ "--i": 7 } as React.CSSProperties}>
-              <div className="set-label">
-                <Server size={14} /> Local server
-              </div>
+              <div className="set-label">Local server</div>
               <div className="server-row">
                 <span>Port</span>
                 <strong>{info.port}</strong>
@@ -857,7 +785,7 @@ export function SettingsPanel({
               </div>
               <div className="server-row">
                 <span>Version</span>
-                <strong>{info.version} · {info.platform}</strong>
+                <strong>{info.version} {info.platform}</strong>
               </div>
             </section>
           )}
@@ -867,9 +795,7 @@ export function SettingsPanel({
             <section className="set-section stagger" style={{ "--i": 8 } as React.CSSProperties}>
               <div className="set-row">
                 <div>
-                  <div className="set-label">
-                    <Trash2 size={14} /> Chat history
-                  </div>
+                  <div className="set-label">Chat history</div>
                   <div className="set-help">Delete every message on this device.</div>
                 </div>
                 <button
@@ -893,7 +819,7 @@ export function SettingsPanel({
 
           {nothing && (
             <div className="no-results">
-              <p>No settings match “{query}”.</p>
+              <p>No settings match "{query}".</p>
               <button type="button" className="mini-btn" onClick={() => setQuery("")}>
                 Clear search
               </button>

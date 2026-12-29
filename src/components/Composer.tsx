@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, Camera, FileText, Image as ImageIcon, Plus, Square, X } from "lucide-react";
+import { ArrowUp, Plus, Square, X } from "lucide-react";
 import type { Attachment } from "../types";
 
 interface ComposerProps {
@@ -208,11 +208,7 @@ export function Composer({ generating, onSend, onCancel }: ComposerProps) {
         <div className="att-preview" aria-label="Attachments">
           {attachments.map((a) => (
             <div className="att-chip" key={a.id}>
-              {a.kind === "image" ? (
-                <img src={a.data} alt={a.name} />
-              ) : (
-                <FileText size={15} />
-              )}
+              {a.kind === "image" ? <img src={a.data} alt={a.name} /> : null}
               <span className="att-name">{a.name}</span>
               <button
                 type="button"
@@ -269,22 +265,13 @@ export function Composer({ generating, onSend, onCancel }: ComposerProps) {
 
         <div className="composer-options" aria-hidden={!expanded}>
           <button type="button" className="opt" tabIndex={expanded ? 0 : -1} onClick={openCamera}>
-            <span className="opt-ico">
-              <Camera size={18} />
-            </span>
-            <span>Camera</span>
+            Camera
           </button>
           <button type="button" className="opt" tabIndex={expanded ? 0 : -1} onClick={() => photoRef.current?.click()}>
-            <span className="opt-ico">
-              <ImageIcon size={18} />
-            </span>
-            <span>Photo</span>
+            Photo
           </button>
           <button type="button" className="opt" tabIndex={expanded ? 0 : -1} onClick={() => fileRef.current?.click()}>
-            <span className="opt-ico">
-              <FileText size={18} />
-            </span>
-            <span>File</span>
+            File
           </button>
         </div>
       </div>

@@ -77,11 +77,11 @@ impl EngineManager {
                 "The bundled inference engine (engine/llama.dll) is missing from this build.".to_string(),
             )
         } else if missing.is_empty() {
-            ("ready".to_string(), "Models found — ready to load.".to_string())
+            ("ready".to_string(), "Models found - ready to load.".to_string())
         } else {
             (
                 "download".to_string(),
-                format!("{} of 3 model files missing — download them to enable Default.", missing.len()),
+                format!("{} of 3 model files missing - download them to enable Default.", missing.len()),
             )
         };
         let downloaded = missing.is_empty();
@@ -169,7 +169,7 @@ impl EngineManager {
                 s.state = "ready".into();
             } else {
                 s.state = "download".into();
-                s.detail = format!("{} of 3 model files missing — download them to enable Default.", missing.len());
+                s.detail = format!("{} of 3 model files missing - download them to enable Default.", missing.len());
             }
         });
     }
@@ -291,7 +291,7 @@ impl EngineManager {
             s.downloaded_bytes = done;
             s.state = "downloading".into();
             s.detail = format!(
-                "Downloading {} — {:.0}%",
+                "Downloading {} - {:.0}%",
                 current,
                 100.0 * done as f64 / s.total_bytes.max(1) as f64
             );
@@ -304,7 +304,7 @@ impl EngineManager {
         self.inner.cancel.store(true, Ordering::SeqCst);
     }
 
-    /// Load both models onto the GPU (blocking — call from a worker thread).
+    /// Load both models onto the GPU (blocking - call from a worker thread).
     pub fn load_sync(&self, state: &AppState) -> Result<(), String> {
         if self.is_ready() {
             return Ok(());
@@ -356,7 +356,7 @@ impl EngineManager {
             Some(c) => c,
             None => {
                 llama::free_model(dory_model);
-                return Err("Failed to create Dory2 context — 256k KV cache did not fit in VRAM.".into());
+                return Err("Failed to create Dory2 context - 256k KV cache did not fit in VRAM.".into());
             }
         };
 
@@ -371,7 +371,7 @@ impl EngineManager {
         self.set_status(|s| {
             s.state = "ready".into();
             s.loaded = true;
-            s.detail = "Both models live in VRAM — only the app stays in RAM.".into();
+            s.detail = "Both models live in VRAM - only the app stays in RAM.".into();
             s.error = None;
         });
         state.emit("engine", serde_json::json!(self.status()));
@@ -380,7 +380,7 @@ impl EngineManager {
 
     /// Generate with Dory2, 4x loop. Passes 0..LOOP_COUNT-2 are silent internal
     /// refinements; the final pass streams through `on_delta`.
-    /// Blocks — call from a worker thread.
+    /// Blocks - call from a worker thread.
     pub fn generate_sync(
         &self,
         messages: &[BuiltMessage],
@@ -438,8 +438,11 @@ impl EngineManager {
             } else {
                 ctx.generate(&prompt, limit, &cfg, &mut |_d: &str, _raw: &str| {}, should_stop)
             };
-            let (_, answer) = split_thinking(&raw);
-            let answer = if answer.trim().is_empty() { raw.trim().to_string() } else { answer };
+            let answer = crate::engine::chat::streaming_answer(&raw, true);
+            if std::env::var("OPENSLAVE_DEBUG_RAW").is_ok() {
+                let path = models_dir(self.inner.data_dir.clone()).join("last_raw.txt");
+                let _ = std::fs::write(path, format!("=== pass {} ===\n{}\n=== split ===\n{}\n", pass, raw, answer));
+            }
             prev = Some(answer.clone());
             if is_last {
                 final_text = answer;

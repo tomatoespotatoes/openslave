@@ -1,4 +1,4 @@
-﻿//! Safe-ish wrapper around the bundled llama.cpp C API (`llama.dll`,
+//! Safe-ish wrapper around the bundled llama.cpp C API (`llama.dll`,
 //! `ggml.dll`, `ggml-base.dll` + backend DLLs) for the Default engine.
 //!
 //! The DLLs are shipped in the app's `engine/` directory (build with
@@ -677,7 +677,9 @@ impl Context {
             unsafe { (a.sampler_accept)(chain, next_tok) };
             let piece = self.token_text(next_tok);
             raw.push_str(&piece);
-            let (_, answer) = crate::engine::chat::split_thinking(&raw);
+            // The prompt opens a <think> block, so nothing is shown to the user
+            // until the closing </think> tag arrives.
+            let answer = crate::engine::chat::streaming_answer(&raw, true);
             if answer.starts_with(sent.as_str()) {
                 if answer.len() > sent.len() {
                     let at = sent.len();
@@ -690,8 +692,8 @@ impl Context {
                     on_token(&delta, &raw);
                 }
             } else {
-                // A partial "<think>" tag on the boundary retracted text; keep
-                // the stream monotonic by re-emitting the new answer suffix.
+                // A partial tag on the boundary retracted text; keep the stream
+                // monotonic by re-emitting the new answer suffix.
                 let delta = answer.clone();
                 sent = answer;
                 if !delta.is_empty() {

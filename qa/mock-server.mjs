@@ -36,7 +36,7 @@ async function handleOpenAI(req, res, body) {
   // If the last message is a tool result, summarize it as text.
   if (last.role === "tool") {
     const text = typeof last.content === "string" ? last.content : JSON.stringify(last.content);
-    const reply = `Done — ${text.slice(0, 240)}${text.length > 240 ? "…" : ""}`;
+    const reply = `Done: ${text.slice(0, 240)}${text.length > 240 ? "..." : ""}`;
     await streamText(res, reply);
     res.end();
     return;
@@ -120,20 +120,20 @@ async function handleOpenAI(req, res, body) {
 
   let reply;
   if (/hello|hi\b|hey/.test(lastText)) {
-    reply = "Hey! I'm **KitKat** — your little desktop sidekick.\n\nI can look at your screen, click around, run commands and tidy files for you. What are we doing today?";
+    reply = "Hey! I'm **KitKat**, your little desktop sidekick.\n\nI can look at your screen, click around, run commands and tidy files for you. What are we doing today?";
   } else if (/who are you|what can you do|help/.test(lastText)) {
-    reply = "I live in your tray and slide out when you click me.\n\n- **Look** — take a screenshot and read what's on screen\n- **Act** — move the mouse, type, press shortcuts\n- **Build** — run PowerShell commands and edit files\n- **Pay** — only ever after you confirm with a *Yes*\n\nAsk me anything.";
+    reply = "I live in your tray and slide out when you click me.\n\n- **Look**: take a screenshot and read what's on screen\n- **Act**: move the mouse, type, press shortcuts\n- **Build**: run PowerShell commands and edit files\n- **Pay**: only ever after you confirm with a *Yes*\n\nAsk me anything.";
   } else if (/attachment|photo|image|camera|picture/.test(lastText)) {
-    reply = "Got the picture — looks great! 📸\n\nTell me what you'd like me to do with it.";
+    reply = "Got the picture, looks great!\n\nTell me what you'd like me to do with it.";
   } else {
-    reply = `Here's what I've got for you:\n\n> ${lastText.slice(0, 120) || "…"}\n\nThis is a mock reply streaming token by token, so you can watch the **Sent ✓ → Seen** receipt flip on the first token.`;
+    reply = `Here's what I've got for you:\n\n> ${lastText.slice(0, 120) || "..."}\n\nThis is a mock reply streaming token by token, so you can watch the **Sent to Seen** receipt flip on the first token.`;
   }
   await streamText(res, reply);
   res.end();
 }
 
 async function streamText(res, text) {
-  // first token arrives after a noticeable pause so the "Sent ✓" state is visible
+  // first token arrives after a noticeable pause so the "Sent" state is visible
   await sleep(900);
   const words = text.split(/(\s+)/);
   for (const w of words) {

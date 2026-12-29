@@ -5,7 +5,7 @@ export const MODEL_CATALOG: ModelOption[] = [
   { id: "dory2.0-4b", label: "Dory2.0-4B · Default", group: "Default", provider: "default", hint: "Built-in engine · SmolVLM-500M vision · 4 loops · 256k ctx · 16 GB VRAM" },
 
   // Local servers in OpenAI format
-  { id: "default", label: "default", group: "Local", provider: "openai", hint: "http://localhost:8080 — whatever model the server loads" },
+  { id: "default", label: "default", group: "Local", provider: "openai", hint: "http://localhost:8080, whatever model the server loads" },
   { id: "gpt-4o-mini", label: "gpt-4o-mini", group: "Local", provider: "openai", hint: "OpenAI-compatible" },
   { id: "llama3.1", label: "llama3.1", group: "Local", provider: "openai", hint: "Ollama" },
   { id: "qwen2.5", label: "qwen2.5", group: "Local", provider: "openai", hint: "Ollama / LM Studio" },

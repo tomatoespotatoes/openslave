@@ -19,7 +19,7 @@ const DEFAULT_SETTINGS: Settings = {
   desktopControl: true,
   port: 7452,
 };
-const DEFAULT_INFO: Info = { tailscaleIp: "100.64.0.1", port: 7452, url: "http://100.64.0.1:7452", version: "1.1.0", platform: "windows" };
+const DEFAULT_INFO: Info = { tailscaleIp: "100.64.0.1", port: 7452, url: "http://100.64.0.1:7452", version: "1.2.0", platform: "windows" };
 
 type PanelState = "open" | "closing" | "closed";
 
@@ -34,7 +34,6 @@ export default function App() {
   const [desktop, setDesktop] = useState(tauri);
   const [panel, setPanel] = useState<PanelState>(tauri ? "closed" : "open");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [gearAnchor, setGearAnchor] = useState({ x: 380, y: 60 });
   const [now, setNow] = useState(() => Date.now());
   const [toast, setToast] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -292,9 +291,7 @@ export default function App() {
     if (!res.ok && res.error) showToast(res.error);
   };
 
-  const openSettings = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    setGearAnchor({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  const openSettings = () => {
     setSettingsOpen(true);
   };
 
@@ -337,27 +334,6 @@ export default function App() {
             </button>
           </header>
 
-          <div className="hero">
-            <Mascot name={settings.agentName} thinking={status.generating} />
-            <EditableName
-              name={settings.agentName}
-              onCommit={(v) => {
-                if (v !== settings.agentName) void rename(v);
-              }}
-              editable={!isRemote}
-            />
-            <div className={`status-line ${status.generating ? "is-live" : ""}`} aria-live="polite">
-              {status.generating ? (
-                <>
-                  <span className="status-dot" />
-                  {status.activity || "Thinking"}…
-                </>
-              ) : (
-                "Online"
-              )}
-            </div>
-          </div>
-
           <ChatHistory
             messages={messages}
             generating={status.generating}
@@ -368,13 +344,23 @@ export default function App() {
             onRetry={(text) => void send(text, [])}
           />
 
+          <div className="hero">
+            <Mascot thinking={status.generating} label={`${settings.agentName}, tap to blink`} />
+            <EditableName
+              name={settings.agentName}
+              onCommit={(v) => {
+                if (v !== settings.agentName) void rename(v);
+              }}
+              editable={!isRemote}
+            />
+          </div>
+
           <Composer generating={status.generating} onSend={(t, a) => void send(t, a)} onCancel={() => void cancel()} />
         </div>
       </section>
 
       {settingsOpen && (
         <SettingsPanel
-          anchor={gearAnchor}
           settings={settings}
           info={info}
           engine={engine}

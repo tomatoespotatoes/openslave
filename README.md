@@ -1,46 +1,47 @@
 <p align="center">
-  <img src="assets/app-icon.svg" width="112" alt="OpenSlave icon: a black orb with two eyes" />
+  <img src="assets/app-icon.svg" width="112" alt="OpenSlave icon: a black ball with two eyes" />
 </p>
 
 <h1 align="center">OpenSlave</h1>
 
 <p align="center">
   <strong>A desktop agent that lives in your system tray and slides out as a side-docked card.</strong><br/>
-  One click on the tray icon slides out a white, squircle-cornered panel with a blinking orb named <em>KitKat</em>.
-  Chat with the built-in local <strong>Default engine</strong> — or any OpenAI- / Anthropic-format model — and let it take over your PC, with payments held until you say <em>yes</em>.
+  One click on the tray icon opens a flat white card with a blinking ball named <em>KitKat</em>.
+  Chat with the built-in local <strong>Default engine</strong> or any OpenAI- / Anthropic-format model, and let it take over your PC, with payments held until you say <em>yes</em>.
 </p>
 
 <p align="center">
-  <img src="docs/images/chat-seen.png" width="270" alt="OpenSlave chat card in light mode with the KitKat orb, user messages right-aligned and agent replies in off-black cards" />
-  <img src="docs/images/dark-chat.png" width="270" alt="OpenSlave chat card in dark mode" />
-  <img src="docs/images/settings.png" width="270" alt="OpenSlave settings panel with QR code, model combobox, theme toggle and autostart switch" />
+  <img src="docs/images/chat-seen.png" width="270" alt="OpenSlave chat card in light mode: flat black ball with two white eyes, the name KitKat overlapping the ball, user messages right-aligned and agent replies in flat black cards" />
+  <img src="docs/images/dark-chat.png" width="270" alt="OpenSlave chat card in dark mode with a flat white ball" />
+  <img src="docs/images/settings.png" width="270" alt="OpenSlave settings filling the whole card: QR code, model picker, engine status, theme and startup switches" />
 </p>
 
 ---
 
 ## What it is
 
-- **Tray-first.** No main window. Click the tray icon to slide the card out from the left edge; click again (or press `Esc`) to tuck it away. It starts with Windows by default (toggle in settings).
-- **The KitKat orb.** A black circle with two eyes that blink and look around on their own, and follow your cursor when it is near. Its name is written over the orb with a white shadow. Click the name to rename it — the underline shows on hover and while editing. Default: **KitKat**.
-- **A chat that feels like a receipt.** Your messages sit on the right in plain black text. Agent replies live in off-black rounded cards with white text. History fades at the top and bottom so nothing clips. New messages pop in; history slides up as you send.
-- **Sent → Seen.** Under the latest message, **Sent ✓** fades out and slides up while **Seen · Just Now ✓** fades in from below the moment the model produces its first token, then counts up: *Just Now → 3 Minutes Ago → 2 Hours Ago → 1 Days Ago*.
-- **A pill composer.** `+` expands the pill to show **Camera**, **Photo** and **File**. The round black send button carries a white up-arrow; while the agent is working it becomes a stop button.
-- **Settings that grow out of the gear.** One page, searchable, opening from the point you pressed. Theme snaps between light (default) and dark with no fade.
-- **Phone access over Tailscale.** The same card is served at `http://<your-tailscale-ip>:7452`. The settings panel shows a QR code for exactly that address — scanning opens the IP, not a web page.
-- **PC control, openSkydive-style.** The agent's tools follow [ThinkFlowLab/openSkydive](https://github.com/ThinkFlowLab/openSkydive): screen capture, mouse, keyboard, clipboard, commands, apps, windows and files. **Payments always ask first** with a Yes / No card.
+- **Tray-first.** No main window. Click the tray icon to open the card from the left edge; click again (or press `Esc`) to tuck it away. It starts with Windows by default (toggle in settings).
+- **The KitKat ball.** A flat circle, black on light and white on dark, with two single-color eyes that blink on their own. Its name sits in one place, slightly over the ball. Click the name to rename it. Default: **KitKat**.
+- **A flat chat.** Your messages sit on the right in plain black text; agent replies live in flat off-black cards. Messages scroll up behind the ball and name. New messages slide in.
+- **Only the answer.** Replies show the agent's final answer text. Reasoning and tool calls stay hidden.
+- **Sent to Seen.** Under the latest message, **Sent** slides out and **Seen · Just Now** slides in the moment the model produces its first token, then counts up.
+- **A flat composer.** `+` expands the pill to show **Camera**, **Photo** and **File**. The round send button carries an up-arrow; while the agent is working it becomes a stop button.
+- **Settings fill the whole card.** One searchable page with no shadows, no glows and no uppercase labels. Theme snaps between light (default) and dark.
+- **Phone access over Tailscale.** The same card is served at `http://<your-tailscale-ip>:7452`. The settings page shows a QR code for exactly that address.
+- **PC control, openSkydive-style.** Screen capture, mouse, keyboard, clipboard, commands, apps, windows and files. **Payments always ask first** with a Yes / No card.
 
 ## The Default engine
 
-OpenSlave ships its own inference engine, bundled in the installer. Pick **Default · built-in** in Settings and it downloads the models once, then loads **both fully into VRAM** — nothing but the app stays in normal RAM.
+OpenSlave ships its own inference engine, bundled in the installer. Pick **Default, built-in** in Settings and it downloads the models once, then loads **both fully into VRAM**: nothing but the app stays in normal RAM.
 
 | | |
 |---|---|
-| **Text** | [Dory2.0-4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16) — Q8_0 GGUF, **4× loop** (four passes per reply), **256k context**, 52 layers, 3072 hidden |
-| **Vision** | [SmolVLM-500M-Instruct](https://huggingface.co/runanywhere/SmolVLM-500M-Instruct-GGUF/tree/main) — Q8_0 + f16 mmproj; captions photos and screenshots for Dory2 |
+| **Text** | [Dory2.0-4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16), Q8_0 GGUF, **4x loop** (four passes per reply), **256k context**, 52 layers, 3072 hidden |
+| **Vision** | [SmolVLM-500M-Instruct](https://huggingface.co/runanywhere/SmolVLM-500M-Instruct-GGUF/tree/main), Q8_0 + f16 mmproj; captions photos and screenshots for Dory2 |
 | **Memory** | needs a **16 GB VRAM** GPU (15.4 GB used). Both models live in VRAM; only the app stays in RAM |
-| **KV cache** | **q8_0** at 256k on the tuned path (3.2 GB) · f16 at 256k on the normal path (6.1 GB) |
-| **RX 9070 XT** | tuned path: custom Vulkan kernels — rectangular GDN state scan (S_k=64, S_v=32) with `KHR_coopmat`, subgroup-clustered reduce, 4× loop `last_loop` cache, q8 KV, flash attention |
-| **Other GPUs** | normal path: same engine, f16 KV, standard batch sizes — any Vulkan GPU with 16 GB VRAM |
+| **KV cache** | **q8_0** at 256k on the tuned path (3.2 GB), f16 at 256k on the normal path (6.1 GB) |
+| **RX 9070 XT** | tuned path: custom Vulkan kernels, rectangular GDN state scan (S_k=64, S_v=32) with `KHR_coopmat`, subgroup-clustered reduce, 4x loop `last_loop` cache, q8 KV, flash attention |
+| **Other GPUs** | normal path: same engine, f16 KV, standard batch sizes, any Vulkan GPU with 16 GB VRAM |
 
 <p align="center">
   <img src="docs/images/engine-default.png" width="250" alt="Settings: Default engine card with RX 9070 XT, 4x loop, 256k context, q8/q8 KV, tuned kernels" />
@@ -48,24 +49,24 @@ OpenSlave ships its own inference engine, bundled in the installer. Pick **Defau
   <img src="docs/images/engine-models.png" width="250" alt="Model combobox with the Default group" />
 </p>
 
-How the 4× loop works: every reply runs the model four times. Passes 1–3 are silent refinements (the previous attempt is fed back with a re-check instruction); pass 4 streams the final answer to the chat. Images are captioned by SmolVLM first and the description is handed to Dory2 as text.
+How the 4x loop works: every reply runs the model four times. Passes 1 to 3 are silent refinements (the previous attempt is fed back with a re-check instruction); pass 4 streams the final answer to the chat. Reasoning is kept out of the chat: only the text after the closing `</think>` tag is shown. Images are captioned by SmolVLM first and the description is handed to Dory2 as text.
 
 <p align="center">
-  <img src="docs/images/engine-chat.png" width="270" alt="A reply generated by the built-in Dory2.0-4B engine in the chat card" />
+  <img src="docs/images/engine-chat.png" width="270" alt="Answers from the built-in Dory2.0-4B engine in the flat chat card" />
 </p>
 
-The engine DLLs in `src-tauri/engine/` are built from a llama.cpp fork that adds Dory2 support plus the Vulkan rectangular GDN patch ([`qa/engine-vulkan-rectangular-gdn.patch`](qa/engine-vulkan-rectangular-gdn.patch)): the gated-delta-net Vulkan shader now handles `S_k != S_v`, takes the value size as a push constant and selects pipelines by key size, so Dory2 runs natively on Vulkan instead of falling back to CPU.
+The engine DLLs in `src-tauri/engine/` are built from a llama.cpp fork that adds Dory2 support plus the Vulkan rectangular GDN patch ([`qa/engine-vulkan-rectangular-gdn.patch`](qa/engine-vulkan-rectangular-gdn.patch)): the gated-delta-net Vulkan shader handles `S_k != S_v`, takes the value size as a push constant and selects pipelines by key size, so Dory2 runs natively on Vulkan instead of falling back to CPU.
 
 ## Gallery
 
 | | |
 |---|---|
-| ![Empty state with KitKat orb](docs/images/empty.png) | ![Composer expanded with Camera, Photo, File](docs/images/composer.png) |
+| ![Empty state with KitKat ball](docs/images/empty.png) | ![Composer expanded with Camera, Photo, File](docs/images/composer.png) |
 | *Say something to KitKat* | *`+` expands the pill* |
-| ![Settings model combobox](docs/images/model-combobox.png) | ![Payment confirmation card](docs/images/payment-confirm.png) |
-| *Model combobox — Default engine, OpenAI / Anthropic formats, or type any id* | *Payments wait for an explicit Yes* |
-| ![Tool run in chat](docs/images/tool-run.png) | ![Dark settings](docs/images/settings-dark.png) |
-| *A tool call in progress* | *Dark mode — every color flips, instantly* |
+| ![Model combobox](docs/images/model-combobox.png) | ![Payment confirmation card](docs/images/payment-confirm.png) |
+| *Model picker: Default engine, OpenAI / Anthropic formats, or type any id* | *Payments wait for an explicit Yes* |
+| ![Dark settings](docs/images/settings-dark.png) | ![Tool run in chat](docs/images/tool-run.png) |
+| *Dark mode, every color flips instantly* | *Tool run: only the answer text is shown* |
 
 ### On your phone
 
@@ -83,28 +84,27 @@ Download the installer from [Releases](https://github.com/tomatoespotatoes/opens
 
 | Installer | Notes |
 |---|---|
-| `OpenSlave_1.1.0_x64-setup.exe` | NSIS installer, per-user. Recommended. |
-| `OpenSlave_1.1.0_x64_en-US.msi` | MSI for managed environments. |
+| `OpenSlave_1.2.0_x64-setup.exe` | NSIS installer, per-user. One file. |
 
-The installer is unsigned — SmartScreen may ask for **More info → Run anyway**. After installing, OpenSlave appears in the system tray (and starts with Windows).
+The installer is unsigned, so SmartScreen may ask for **More info** then **Run anyway**. After installing, OpenSlave appears in the system tray (and starts with Windows). Release builds always load the bundled UI; they never open a browser or a local dev URL.
 
 ## Pick a model
 
 Open **Settings** (gear, top right):
 
-1. **Default · built-in** — the bundled engine (Dory2.0-4B + SmolVLM-500M). The card shows your GPU, VRAM and whether the models are found; **Download models** fetches them (~4.3 GB, into `%APPDATA%\com.openslave.app\models`), **Load into VRAM** puts both on the GPU, **Unload** frees the VRAM. They also load automatically on the first message.
-2. **Custom** — any OpenAI-format (chat completions) or Anthropic-format (messages) endpoint. Pick from the combobox (OpenAI, Anthropic, OpenRouter, Ollama, LM Studio presets) or type any model id.
-3. **Base URL / API key** — API keys are optional for local servers and stay on your computer.
+1. **Default, built-in**: the bundled engine (Dory2.0-4B + SmolVLM-500M). The card shows your GPU, VRAM and whether the models are found. **Download models** fetches them (~4.3 GB, into `%APPDATA%\com.openslave.app\models`), **Load into VRAM** puts both on the GPU, **Unload** frees the VRAM. They also load automatically on the first message.
+2. **Custom**: any OpenAI-format (chat completions) or Anthropic-format (messages) endpoint. Pick from the combobox (Local, OpenAI, Anthropic, OpenRouter, Ollama, LM Studio) or type any model id.
+3. **Base URL / API key**: API keys are optional for local servers and stay on your computer.
 
 ## Agent tools
 
-When **Desktop control** is on (default), the model can call these tools at any time — no confirmation prompt, like openSkydive in its permissive mode:
+When **Desktop control** is on (default), the model can call these tools at any time with no confirmation prompt, like openSkydive in its permissive mode:
 
 | Tool | What it does |
 |---|---|
 | `screenshot` | Captures the screen and returns it to the model (with logical coordinates) |
 | `mouse` | Move, click (left/right/middle, single or double), drag, scroll |
-| `keyboard` | Type text, press keys and chords (`ctrl+c`, `win+r`, `alt+tab`…) |
+| `keyboard` | Type text, press keys and chords (`ctrl+c`, `win+r`, `alt+tab` ...) |
 | `clipboard` | Read or write the clipboard |
 | `run_command` | Run PowerShell (Windows) or sh commands, with a 90 s timeout |
 | `open` | Open a URL, file, folder or app |
@@ -112,7 +112,11 @@ When **Desktop control** is on (default), the model can call these tools at any 
 | `files` | Read, write, list, delete and mkdir |
 | `request_payment` | **Always asks.** Shows a Yes / No card before anything involving money; declining stops the payment |
 
-> ⚠️ Desktop control is powerful. Every non-payment step executes immediately. Toggle it off in Settings, or quit OpenSlave from the tray menu (right-click) when you don't need it.
+> **Careful:** desktop control is powerful. Every non-payment step executes immediately. Toggle it off in Settings, or quit OpenSlave from the tray menu (right-click) when you don't need it.
+
+## Prompt rules
+
+The agent's system prompt asks it to answer in plain text, keep reasoning inside `<think>...</think>`, never use em dashes, and not use emojis unless the user asks for them. The chat only displays the user-facing answer text; reasoning and tool calls are never part of the reply.
 
 ## Build from source
 
@@ -120,14 +124,15 @@ Prerequisites: [Node.js](https://nodejs.org) 20+, [Rust](https://rustup.rs) (sta
 
 ```bash
 npm install
-npm run tauri:build     # production installers in src-tauri/target/release/bundle/
-npm run tauri:dev       # live-reload development
+npm run tauri:build     # production installer in src-tauri/target/release/bundle/nsis/
+npm run tauri:dev       # live-reload development (dev URL only in dev config)
 ```
 
-Outputs:
+Output:
 
-- `src-tauri/target/release/bundle/nsis/OpenSlave_1.1.0_x64-setup.exe`
-- `src-tauri/target/release/bundle/msi/OpenSlave_1.1.0_x64_en-US.msi`
+- `src-tauri/target/release/bundle/nsis/OpenSlave_1.2.0_x64-setup.exe`
+
+Release builds never embed the dev server URL (`tauri.dev.conf.json` is only used by `tauri:dev`), so the installed app always opens its bundled UI.
 
 ### Try the UI without a model
 
@@ -138,7 +143,7 @@ node qa/mock-server.mjs 8080         # in one terminal
 # run OpenSlave, click the tray icon, and chat
 ```
 
-Ask “what's on my screen?”, “who are you?” or “please pay the invoice” to trigger a screenshot tool call, a markdown reply, and the payment confirmation.
+Ask "what's on my screen?", "who are you?" or "please pay the invoice" to trigger a screenshot tool call, a markdown reply, and the payment confirmation.
 
 ### QA screenshots
 
@@ -151,35 +156,35 @@ node qa/screenshot.mjs qa/shots      # drives the live UI at http://127.0.0.1:74
 ## Architecture
 
 ```
-┌──────────────────────── Tauri 2 (Rust) ─────────────────────────┐
-│  tray icon ──▶ panel window (webview, transparent, frameless)   │
-│                    │                                            │
-│                    ▼                                            │
-│  HTTP + WebSocket server on 0.0.0.0:7452  ◀── phones (Tailscale)│
-│    • serves the embedded UI (rust-embed)                        │
-│    • /api/state, /api/messages, /api/settings, /api/engine …    │
-│                    │                                            │
-│  chat loop ──┬──▶ Default engine (in-process, Vulkan)           │
-│              │      Dory2.0-4B 4x loop 256k q8  +  SmolVLM-500M │
-│              │      both fully in VRAM · RX 9070 XT tuned path  │
-│              └──▶ Custom: OpenAI / Anthropic streaming          │
-│                    │                                            │
-│                    ▼                                            │
-│  tool runner: screenshot · mouse · keyboard · clipboard · shell │
-└─────────────────────────────────────────────────────────────────┘
++----------------------- Tauri 2 (Rust) -------------------------+
+|  tray icon --> panel window (webview, flat, frameless)          |
+|                    |                                            |
+|                    v                                            |
+|  HTTP + WebSocket server on 0.0.0.0:7452  <-- phones (Tailscale)|
+|    - serves the embedded UI (rust-embed)                        |
+|    - /api/state, /api/messages, /api/settings, /api/engine ...  |
+|                    |                                            |
+|  chat loop ---+--> Default engine (in-process, Vulkan)          |
+|               |      Dory2.0-4B 4x loop 256k q8  +  SmolVLM-500M|
+|               |      both fully in VRAM, RX 9070 XT tuned path |
+|               +--> Custom: OpenAI / Anthropic streaming         |
+|                    |                                            |
+|                    v                                            |
+|  tool runner: screenshot, mouse, keyboard, clipboard, shell     |
++-----------------------------------------------------------------+
 ```
 
-- `src/` — React + TypeScript UI (the same bundle runs inside the desktop webview and in phone browsers, talking to the local server).
-- `src-tauri/src/lib.rs` — tray, panel window, autostart, commands.
-- `src-tauri/src/server.rs` — HTTP/WS server on port 7452, static assets embedded.
-- `src-tauri/src/llm.rs` — provider streaming, Default engine round (captions → 4× loop → tools), message state and receipts.
-- `src-tauri/src/engine/` — built-in engine: `gpu.rs` (Vulkan adapter + VRAM detect, RX 9070 XT detection), `llama.rs` (dlopen of the bundled DLLs, context, sampling), `vision.rs` (SmolVLM via `mtmd`), `manager.rs` (download, VRAM budget, model lifetimes), `chat.rs` (prompt template, thinking split, tool-call parsing).
-- `src-tauri/src/tools.rs` — desktop tools and the payment confirmation gate.
-- `src-tauri/src/state.rs` / `settings.rs` — shared state persisted to `%APPDATA%\com.openslave.app`.
+- `src/`: React + TypeScript UI (the same bundle runs inside the desktop webview and in phone browsers, talking to the local server).
+- `src-tauri/src/lib.rs`: tray, panel window, autostart, commands.
+- `src-tauri/src/server.rs`: HTTP/WS server on port 7452, static assets embedded.
+- `src-tauri/src/llm.rs`: provider streaming, Default engine round (captions, 4x loop, tools), message state and receipts.
+- `src-tauri/src/engine/`: built-in engine. `gpu.rs` (Vulkan adapter + VRAM detect, RX 9070 XT detection), `llama.rs` (dlopen of the bundled DLLs, context, sampling), `vision.rs` (SmolVLM via `mtmd`), `manager.rs` (download, VRAM budget, model lifetimes), `chat.rs` (prompt template, thinking split and streaming answer filter, tool-call parsing).
+- `src-tauri/src/tools.rs`: desktop tools and the payment confirmation gate.
+- `src-tauri/src/state.rs` / `settings.rs`: shared state persisted to `%APPDATA%\com.openslave.app`.
 
 ## Releases
 
-Pushing a tag like `v1.1.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the NSIS and MSI installers on Windows and attaches them to the GitHub release.
+Pushing a tag like `v1.2.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the single NSIS installer on Windows and attaches it to the GitHub release.
 
 ## License
 

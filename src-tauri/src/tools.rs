@@ -609,7 +609,7 @@ pub async fn execute(state: &AppState, name: &str, args: &Value) -> ToolOutcome 
             if approved {
                 let summary = format!(
                     "The user APPROVED this payment: {title}{}{}. You may proceed with the payment now.",
-                    amount.as_ref().map(|a| format!(" — {a}")).unwrap_or_default(),
+                    amount.as_ref().map(|a| format!(", {a}")).unwrap_or_default(),
                     recipient.as_ref().map(|r| format!(" to {r}")).unwrap_or_default()
                 );
                 text_out(summary, "Payment approved")

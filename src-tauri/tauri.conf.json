@@ -1,11 +1,10 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "OpenSlave",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "identifier": "com.openslave.app",
   "build": {
     "beforeDevCommand": "npm run dev",
-    "devUrl": "http://127.0.0.1:1420",
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
@@ -19,8 +18,7 @@
   "bundle": {
     "active": true,
     "targets": [
-      "nsis",
-      "msi"
+      "nsis"
     ],
     "icon": [
       "icons/32x32.png",
@@ -38,8 +36,8 @@
       "engine/llama.dll": "engine/llama.dll",
       "engine/mtmd.dll": "engine/mtmd.dll"
     },
-    "shortDescription": "OpenSlave — desktop agent in your tray",
-    "longDescription": "OpenSlave is a tray-resident desktop agent that slides a rounded card out from the edge of your screen, runs a built-in Default engine (Dory2.0-4B with a 4x loop and 256k context, SmolVLM-500M for images, both fully in VRAM) or any custom OpenAI- or Anthropic-format model, and can take control of your PC with openSkydive-style tools.",
+    "shortDescription": "OpenSlave, desktop agent in your tray",
+    "longDescription": "OpenSlave is a tray-resident desktop agent that opens a flat card from the edge of your screen, runs a built-in Default engine (Dory2.0-4B with a 4x loop and 256k context, SmolVLM-500M for images, both fully in VRAM) or any custom OpenAI- or Anthropic-format model, and can take control of your PC with openSkydive-style tools.",
     "windows": {
       "webviewInstallMode": {
         "type": "embedBootstrapper"

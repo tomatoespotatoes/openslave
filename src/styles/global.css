@@ -1,8 +1,9 @@
 /* ==========================================================================
-   OpenSlave — design tokens and base styles
-   World: a clean white squircle card that lives at the left edge of the
-   screen. Pure monochrome: ink black, paper white, and one off-black tone
-   for agent cards. Dark mode flips every color and snaps (no transition).
+   OpenSlave design tokens and base styles
+   World: a flat, clean white card that fills the panel edge to edge.
+   Pure monochrome: ink black, paper white, and one off-black tone for agent
+   cards. No shadows, no glows, no gradients. Dark mode flips every color
+   and snaps (no transition).
    ========================================================================== */
 
 :root {
@@ -19,12 +20,10 @@
   --agent-2: #1d1d1d;
   --agent-fg: #ffffff;
   --agent-faint: #b9b9b9;
-  --orb: #0a0a0a;
-  --orb-eye: #ffffff;
-  --orb-pupil: #050505;
+  --ball: #0a0a0a;
+  --ball-eye: #ffffff;
   --send-bg: #0a0a0a;
   --send-fg: #ffffff;
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.12);
   --focus: rgba(10, 10, 10, 0.5);
   --danger: #b42318;
   --ok: #1a7f37;
@@ -52,12 +51,10 @@
   --agent-2: #fafafa;
   --agent-fg: #0a0a0a;
   --agent-faint: #5a5a5a;
-  --orb: #f5f5f5;
-  --orb-eye: #0a0a0a;
-  --orb-pupil: #ffffff;
+  --ball: #f5f5f5;
+  --ball-eye: #0a0a0a;
   --send-bg: #f5f5f5;
   --send-fg: #0a0a0a;
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.5);
   --focus: rgba(255, 255, 255, 0.6);
   --danger: #ff6b5e;
   --ok: #4ade80;

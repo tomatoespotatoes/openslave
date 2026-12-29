@@ -152,11 +152,13 @@ pub fn run() {
                 .build(app)?;
 
             // --- Panel window (hidden until the tray icon is clicked) ---------
-            let url = app
-                .config()
-                .build
-                .dev_url
-                .clone()
+            // Release builds always load the bundled UI: never a dev server URL.
+            let dev_url = if cfg!(debug_assertions) {
+                app.config().build.dev_url.clone()
+            } else {
+                None
+            };
+            let url = dev_url
                 .map(WebviewUrl::External)
                 .unwrap_or_else(|| WebviewUrl::App("index.html".into()));
             let win = WebviewWindowBuilder::new(app, PANEL_LABEL, url)

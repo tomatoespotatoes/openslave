@@ -719,19 +719,41 @@ async fn run_default_round(
     let aid = assistant_id.to_string();
     let uid = user_id.to_string();
     let eng = engine.clone();
-    let msg = state
+    let before_len = state
         .messages()
         .iter()
         .find(|m| m.id == assistant_id)
         .map(|m| m.content.len())
-        .unwrap_or(0)
-        .min(1);
-    let _ = msg;
+        .unwrap_or(0);
     let result = tauri::async_runtime::spawn_blocking(move || {
         let mut emitted = 0usize;
         let mut pending = String::new();
+        // Hold back the first few characters of the answer so a tool call
+        // (<tool_call>...) is never streamed into the visible message.
+        let mut head: String = String::new();
+        let mut decided = false;
+        let mut tool_call_round = false;
         let stop_state = st_clone.clone();
         let res = eng.generate_sync(&built, &system, 2048, &mut |delta: &str| {
+            if !decided {
+                head.push_str(delta);
+                let trimmed = head.trim_start();
+                if trimmed.len() < 10 && "<tool_call>".starts_with(trimmed) {
+                    // Still could be the start of a tool call: wait.
+                    return;
+                }
+                decided = true;
+                tool_call_round = trimmed.starts_with("<tool_call>");
+                if tool_call_round {
+                    head.clear();
+                    return;
+                }
+                pending.push_str(&head);
+                head.clear();
+            }
+            if tool_call_round {
+                return;
+            }
             pending.push_str(delta);
             emitted += 1;
             if emitted % 4 == 0 || delta.ends_with('\n') {
@@ -751,6 +773,9 @@ async fn run_default_round(
                 }
             }
         }, &|| stop_state.cancel_requested());
+        if !decided && !head.trim().is_empty() {
+            pending.push_str(&head);
+        }
         if !pending.is_empty() {
             st_clone.append_delta(&aid, &pending);
         }
@@ -763,17 +788,28 @@ async fn run_default_round(
         Ok(Err(e)) => return (Some(e), false),
         Err(e) => return (Some(format!("Generation failed: {e}")), false),
     };
-    let (_, answer) = chat::split_thinking(&text);
-    let plain = if answer.trim().is_empty() {
-        chat::split_thinking(&text).0
-    } else {
-        answer
-    };
-    let calls = chat::extract_tool_calls(&plain);
+    let calls = chat::extract_tool_calls(&text);
     if calls.is_empty() {
-        // Nothing more to do; the streamed text is the answer.
+        // Nothing more to do: the round's answer text is the reply. Set it
+        // exactly (no streamed duplicates, no tool-call markup).
+        let cleaned = chat::strip_tool_calls(&text);
+        state.update_message(assistant_id, |m| {
+            if m.content.len() > before_len {
+                m.content.truncate(before_len);
+            }
+            m.content.push_str(&cleaned);
+        });
         return (None, false);
     }
+    let plain = chat::strip_tool_calls(&text);
+    // Tool calls and any preamble around them are not part of the user-facing
+    // reply. Rewind this round's streamed text; the next round starts clean.
+    state.update_message(assistant_id, |m| {
+        if m.content.len() > before_len {
+            m.content.truncate(before_len);
+            m.content = chat::strip_tool_calls(&m.content);
+        }
+    });
     items.push(TurnItem::Assistant {
         text: plain.clone(),
         tool_calls: calls.clone(),
@@ -941,6 +977,15 @@ async fn run_generation(state: AppState, user_id: String) {
         if result.tool_calls.is_empty() {
             break;
         }
+        // Preamble text that came with a tool call is not part of the reply.
+        {
+            let round_len = result.text.len();
+            state.update_message(&assistant_id, |m| {
+                if m.content.len() >= round_len && round_len > 0 {
+                    m.content.truncate(m.content.len() - round_len);
+                }
+            });
+        }
         // Record the assistant's tool-call turn in the provider history.
         items.push(TurnItem::Assistant {
             text: result.text.clone(),
@@ -996,10 +1041,10 @@ async fn run_generation(state: AppState, user_id: String) {
         m.streaming = false;
         if let Some(err) = &err_text {
             if m.content.trim().is_empty() {
-                m.content = format!("⚠ {err}");
+                m.content = format!("Error: {err}");
                 m.error = true;
             } else {
-                m.content.push_str(&format!("\n\n⚠ {err}"));
+                m.content.push_str(&format!("\n\nError: {err}"));
             }
             // A message that never reached the model isn't "seen".
             m.seen_at = None;

@@ -71,21 +71,14 @@ await waitIdle(page);
 await page.waitForTimeout(700);
 await shot(page, "05-seen.png");
 
-// A second message: screen intent triggers tool activity
+// A second message: screen intent triggers the screenshot tool, only the answer shows
 await input.fill("What's on my screen right now?");
 await page.keyboard.press("Enter");
-{
-  const t1 = Date.now();
-  while (Date.now() - t1 < 15000) {
-    const chips = await page.evaluate(() => document.querySelectorAll(".activity-chip").length);
-    if (chips > 0) break;
-    await page.waitForTimeout(60);
-  }
-}
-await page.waitForTimeout(250);
+await page.waitForTimeout(700);
 await shot(page, "06-tool.png");
 await waitIdle(page);
 await page.waitForTimeout(500);
+await shot(page, "06b-tool-done.png");
 
 // Payment confirmation
 await input.fill("Please pay the Acme invoice");
@@ -141,7 +134,7 @@ await page.locator(".search-input").fill("");
 await page.waitForTimeout(300);
 
 // Dark mode snap: the panel stays open, the theme flips instantly
-const toggle = page.locator(".snap-toggle");
+const toggle = page.locator('button[aria-label="Dark mode"]');
 if (await toggle.count()) {
   await toggle.click();
   await page.waitForTimeout(600);
@@ -152,7 +145,7 @@ if (await toggle.count()) {
   // back to light
   await page.click(".gear");
   await page.waitForTimeout(700);
-  await page.locator(".snap-toggle").click();
+  await page.locator('button[aria-label="Dark mode"]').click();
   await page.waitForTimeout(400);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(500);
