@@ -117,7 +117,7 @@ export function ChatHistory({ messages, generating, pendingConfirms, now, agentN
             const isStreamingEmpty = m.streaming && !m.content.trim();
             return (
               <div className="row row-agent" key={m.id}>
-                <div className={`agent-card ${m.error ? "is-error" : ""}`}>
+                <div className={`agent-text ${m.error ? "is-error" : ""}`}>
                   {isStreamingEmpty ? (
                     <div className="typing" aria-label={`${agentName} is working`}>
                       Thinking

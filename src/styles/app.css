@@ -284,13 +284,15 @@
 }
 .user-text {
   margin: 0;
-  color: var(--fg);
-  font-size: 15px;
-  line-height: 1.45;
+  color: var(--agent-fg);
+  background: var(--agent);
+  border-radius: 16px;
+  padding: 11px 15px;
+  font-size: 14.5px;
+  line-height: 1.52;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  text-align: right;
-  padding: 4px 2px;
+  text-align: left;
 }
 .attachments {
   display: flex;
@@ -320,6 +322,7 @@
   white-space: nowrap;
 }
 
+/* Agent replies are plain text directly on the card, no bubble */
 .row-agent {
   align-items: flex-start;
 }
@@ -329,26 +332,29 @@
 .row-confirm .confirm {
   max-width: 100%;
 }
-.agent-card {
-  max-width: 90%;
-  background: var(--agent);
-  color: var(--agent-fg);
-  border-radius: 16px;
-  padding: 11px 15px;
-  font-size: 14.5px;
+.agent-text {
+  max-width: 100%;
+  background: none;
+  border-radius: 0;
+  padding: 4px 2px;
+  color: var(--fg);
+  font-size: 15px;
   line-height: 1.52;
   overflow-wrap: anywhere;
   position: relative;
 }
-.agent-card.is-error {
-  outline: 1px solid rgba(180, 35, 24, 0.5);
+.agent-text.is-error {
+  color: #b42318;
+}
+:root[data-theme="dark"] .agent-text.is-error {
+  color: #f97066;
 }
 
 .typing {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--agent-faint);
+  color: var(--fg-faint);
   font-size: 13px;
 }
 .dots {
@@ -359,7 +365,7 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--agent-faint);
+  background: var(--fg-faint);
   animation: dot-bounce 1s ease-in-out infinite;
 }
 .dots i:nth-child(2) {
@@ -385,7 +391,7 @@
   height: 15px;
   margin-left: 3px;
   vertical-align: -2px;
-  background: var(--agent-fg);
+  background: var(--fg);
   border-radius: 2px;
   animation: caret-blink 0.9s steps(1) infinite;
 }
@@ -395,7 +401,7 @@
   }
 }
 
-/* Mini markdown inside agent cards */
+/* Mini markdown inside agent replies */
 .md p {
   margin: 0 0 6px;
 }
@@ -413,7 +419,7 @@
 .md code {
   font-family: var(--mono);
   font-size: 0.9em;
-  background: var(--agent-2);
+  background: var(--muted);
   padding: 1px 5px;
   border-radius: 4px;
 }
@@ -421,7 +427,7 @@
   margin: 6px 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: var(--agent-2);
+  background: var(--muted);
   overflow-x: auto;
   font-family: var(--mono);
   font-size: 12.5px;

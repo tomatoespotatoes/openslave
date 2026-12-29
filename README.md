@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/chat-seen.png" width="270" alt="OpenSlave chat card in light mode: flat black ball with two white eyes, the name KitKat overlapping the ball, user messages right-aligned and agent replies in flat black cards" />
+  <img src="docs/images/chat-seen.png" width="270" alt="OpenSlave chat card in light mode: flat black ball with two white eyes, the name KitKat overlapping the ball, user messages in flat black bubbles on the right and agent replies as plain text" />
   <img src="docs/images/dark-chat.png" width="270" alt="OpenSlave chat card in dark mode with a flat white ball" />
   <img src="docs/images/settings.png" width="270" alt="OpenSlave settings filling the whole card: QR code, model picker, engine status, theme and startup switches" />
 </p>
@@ -22,7 +22,7 @@
 
 - **Tray-first.** No main window. Click the tray icon to open the card from the left edge; click again (or press `Esc`) to tuck it away. It starts with Windows by default (toggle in settings).
 - **The KitKat ball.** A flat circle, black on light and white on dark, with two single-color eyes that blink on their own. Its name sits in one place, slightly over the ball. Click the name to rename it. Default: **KitKat**.
-- **A flat chat.** Your messages sit on the right in plain black text; agent replies live in flat off-black cards. Messages scroll up behind the ball and name. New messages slide in.
+- **A flat chat.** Your messages sit on the right in flat black bubbles; agent replies are plain text directly on the card. Messages scroll up behind the ball and name. New messages slide in.
 - **Only the answer.** Replies show the agent's final answer text. Reasoning and tool calls stay hidden.
 - **Sent to Seen.** Under the latest message, **Sent** slides out and **Seen · Just Now** slides in the moment the model produces its first token, then counts up.
 - **A flat composer.** `+` expands the pill to show **Camera**, **Photo** and **File**. The round send button carries an up-arrow; while the agent is working it becomes a stop button.
