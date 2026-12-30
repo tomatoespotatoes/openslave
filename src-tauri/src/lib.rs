@@ -21,31 +21,21 @@ fn data_dir(app: &AppHandle) -> std::path::PathBuf {
         .unwrap_or_else(|_| std::env::temp_dir().join("openslave"))
 }
 
-fn show_panel(app: &AppHandle) {
-    if let Some(win) = app.get_webview_window(PANEL_LABEL) {
-        let _ = win.show();
-        let _ = win.set_focus();
-        if let Some(state) = app.try_state::<AppState>() {
-            state.emit_all("panel", serde_json::json!({ "open": true }));
-        }
-    }
-}
-
 fn hide_panel(app: &AppHandle) {
     if let Some(state) = app.try_state::<AppState>() {
         state.emit_all("panel", serde_json::json!({ "open": false }));
     }
 }
 
-fn toggle_panel(app: &AppHandle) {
-    if let Some(win) = app.get_webview_window(PANEL_LABEL) {
-        if win.is_visible().unwrap_or(false) {
-            hide_panel(app);
-        } else {
-            show_panel(app);
-        }
-    } else {
-        show_panel(app);
+/// Open the UI in the default browser instead of the Tauri panel.
+/// The page is the same card served over Tailscale (works from this PC too).
+fn open_in_browser(app: &AppHandle) {
+    let url = app
+        .try_state::<AppState>()
+        .map(|state| state.info().url)
+        .unwrap_or_else(|| "http://127.0.0.1:7452".to_string());
+    if open::that_detached(&url).is_err() {
+        let _ = open::that(url);
     }
 }
 
@@ -135,7 +125,7 @@ pub fn run() {
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
-                    "open" => show_panel(app),
+                    "open" => open_in_browser(app),
                     "quit" => app.exit(0),
                     _ => {}
                 })
@@ -146,12 +136,16 @@ pub fn run() {
                         ..
                     } = event
                     {
-                        toggle_panel(tray.app_handle());
+                        // Left click opens the page in the browser, never the native panel.
+                        // Right click keeps showing the menu (Open / Quit).
+                        open_in_browser(tray.app_handle());
                     }
                 })
                 .build(app)?;
 
-            // --- Panel window (hidden until the tray icon is clicked) ---------
+            // --- Hidden helper window ------------------------------------------
+            // The tray icon opens the UI in the browser; this window stays hidden
+            // and only exists so the process keeps its tray-resident lifecycle.
             // Release builds always load the bundled UI: never a dev server URL.
             let dev_url = if cfg!(debug_assertions) {
                 app.config().build.dev_url.clone()

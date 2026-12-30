@@ -1,6 +1,6 @@
 [package]
 name = "openslave"
-version = "1.2.2"
+version = "1.2.3"
 description = "OpenSlave - a tray-resident desktop agent with a side-docked card"
 authors = ["tomatoespotatoes"]
 edition = "2021"

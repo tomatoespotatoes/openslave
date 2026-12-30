@@ -5,8 +5,8 @@
 <h1 align="center">OpenSlave</h1>
 
 <p align="center">
-  <strong>A desktop agent that lives in your system tray and slides out as a side-docked card.</strong><br/>
-  One click on the tray icon opens a flat white card with a black circle named <em>KitKat</em>.
+  <strong>A desktop agent that lives in your system tray and opens as a flat web page.</strong><br/>
+  One click on the tray icon opens the card in your browser, a flat white page with a black circle named <em>KitKat</em>.
   Chat with the built-in local <strong>Default engine</strong> or any OpenAI- / Anthropic-format model, and let it take over your PC, with payments held until you say <em>yes</em>.
 </p>
 
@@ -20,7 +20,7 @@
 
 ## What it is
 
-- **Tray-first.** No main window. Click the tray icon to open the card from the left edge; click again (or press `Esc`) to tuck it away. It starts with Windows by default (toggle in settings).
+- **Tray-first.** No app window. Click the tray icon and the page opens in your default browser at `http://<your-tailscale-ip>:7452` (right-click the tray icon for Open / Quit). It starts with Windows by default (toggle in settings).
 - **The KitKat ball.** A still flat circle, black on light and white on dark, with two single-color eyes that never blink and never change size. Its name sits in one place, slightly over the ball, on a small white chip with a soft shadow. Click the name to rename it. Default: **KitKat**.
 - **A flat chat.** Your messages sit on the right in flat black bubbles; agent replies are plain text directly on the card. Messages scroll up behind the ball and name. New messages slide in.
 - **Only the answer.** Replies show the agent's final answer text. Reasoning and tool calls stay hidden, and nothing is shown while it is still thinking.
@@ -85,9 +85,9 @@ Download the installer from [Releases](https://github.com/tomatoespotatoes/opens
 
 | Installer | Notes |
 |---|---|
-| `OpenSlave_1.2.2_x64-setup.exe` | NSIS installer, per-user. One file. |
+| `OpenSlave_1.2.3_x64-setup.exe` | NSIS installer, per-user. One file. |
 
-The installer is unsigned, so SmartScreen may ask for **More info** then **Run anyway**. After installing, OpenSlave appears in the system tray (and starts with Windows). Release builds always load the bundled UI; they never open a browser or a local dev URL.
+The installer is unsigned, so SmartScreen may ask for **More info** then **Run anyway**. After installing, OpenSlave appears in the system tray (and starts with Windows). Clicking the tray icon opens the page in your browser; there is no dev URL involved.
 
 ## Pick a model
 
@@ -131,7 +131,7 @@ npm run tauri:dev       # live-reload development (dev URL only in dev config)
 
 Output:
 
-- `src-tauri/target/release/bundle/nsis/OpenSlave_1.2.2_x64-setup.exe`
+- `src-tauri/target/release/bundle/nsis/OpenSlave_1.2.3_x64-setup.exe`
 
 Release builds never embed the dev server URL (`tauri.dev.conf.json` is only used by `tauri:dev`), so the installed app always opens its bundled UI.
 
@@ -158,7 +158,7 @@ node qa/screenshot.mjs qa/shots      # drives the live UI at http://127.0.0.1:74
 
 ```
 +----------------------- Tauri 2 (Rust) -------------------------+
-|  tray icon --> panel window (webview, flat, frameless)          |
+|  tray icon --> opens the page in your browser (localhost/Tailscale) |
 |                    |                                            |
 |                    v                                            |
 |  HTTP + WebSocket server on 0.0.0.0:7452  <-- phones (Tailscale)|
@@ -176,7 +176,7 @@ node qa/screenshot.mjs qa/shots      # drives the live UI at http://127.0.0.1:74
 ```
 
 - `src/`: React + TypeScript UI (the same bundle runs inside the desktop webview and in phone browsers, talking to the local server).
-- `src-tauri/src/lib.rs`: tray, panel window, autostart, commands.
+- `src-tauri/src/lib.rs`: tray, browser launch, autostart, commands.
 - `src-tauri/src/server.rs`: HTTP/WS server on port 7452, static assets embedded.
 - `src-tauri/src/llm.rs`: provider streaming, Default engine round (captions, 4x loop, tools), message state and receipts.
 - `src-tauri/src/engine/`: built-in engine. `gpu.rs` (Vulkan adapter + VRAM detect, RX 9070 XT detection), `llama.rs` (dlopen of the bundled DLLs, context, sampling), `vision.rs` (SmolVLM via `mtmd`), `manager.rs` (download, VRAM budget, model lifetimes), `chat.rs` (prompt template, thinking split and streaming answer filter, tool-call parsing).
@@ -185,7 +185,7 @@ node qa/screenshot.mjs qa/shots      # drives the live UI at http://127.0.0.1:74
 
 ## Releases
 
-Pushing a tag like `v1.2.2` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the single NSIS installer on Windows and attaches it to the GitHub release.
+Pushing a tag like `v1.2.3` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the single NSIS installer on Windows and attaches it to the GitHub release.
 
 ## License
 

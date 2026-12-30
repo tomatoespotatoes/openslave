@@ -19,7 +19,7 @@ const DEFAULT_SETTINGS: Settings = {
   desktopControl: true,
   port: 7452,
 };
-const DEFAULT_INFO: Info = { tailscaleIp: "100.64.0.1", port: 7452, url: "http://100.64.0.1:7452", version: "1.2.2", platform: "windows" };
+const DEFAULT_INFO: Info = { tailscaleIp: "100.64.0.1", port: 7452, url: "http://100.64.0.1:7452", version: "1.2.3", platform: "windows" };
 
 type PanelState = "open" | "closing" | "closed";
 
