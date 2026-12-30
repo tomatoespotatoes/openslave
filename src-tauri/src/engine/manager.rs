@@ -327,7 +327,7 @@ impl EngineManager {
         }
         self.set_status(|s| {
             s.state = "loading".into();
-            s.detail = "Loading Dory2.0-4B Q8_0 (4 loops, 256k context) into VRAM…".into();
+            s.detail = "Loading Dory2.0-4B (FP8 KV, up to 4 loops, 256k context) into VRAM…".into();
             s.gpu = Some(gpu.clone());
         });
         state.emit("engine", serde_json::json!(self.status()));
@@ -341,10 +341,12 @@ impl EngineManager {
             n_batch: if tuned { 2048 } else { 512 },
             n_ubatch: if tuned { 512 } else { 256 },
             flash_attn: true,
-            // F16 KV on the normal path: quantized KV + Vulkan flash attention is
-            // numerically unstable on this branch's Dory2 graph (garbled text on
-            // non-RDNA4 GPUs). The tuned path keeps the q8_0 KV cache.
-            kv_q8: tuned,
+            // FP8 E4M3 KV cache on both paths: half the f16 footprint and the
+            // native FP8 flash-attention path on RDNA4. The non-tuned path keeps
+            // f16 instead: FP8/q8 KV + Vulkan flash attention can garble Dory2
+            // on GPUs without the FP8 kernels.
+            kv_q8: false,
+            kv_fp8: tuned,
             temperature: 0.7,
             top_p: 0.9,
             top_k: 40,
@@ -378,14 +380,16 @@ impl EngineManager {
         Ok(())
     }
 
-    /// Generate with Dory2, 4x loop. Passes 0..LOOP_COUNT-2 are silent internal
-    /// refinements; the final pass streams through `on_delta`.
+    /// Generate with Dory2. Passes 0..passes-2 are silent internal refinements;
+    /// the final pass streams through `on_delta`. `loops` is chosen per request
+    /// (1 for small talk, up to LOOP_COUNT for complex requests).
     /// Blocks - call from a worker thread.
     pub fn generate_sync(
         &self,
         messages: &[BuiltMessage],
         system: &str,
         max_tokens: usize,
+        loops: usize,
         on_delta: &mut dyn FnMut(&str),
         should_stop: &dyn Fn() -> bool,
     ) -> Result<(String, f64), String> {
@@ -395,7 +399,10 @@ impl EngineManager {
         let start = Instant::now();
         let mut final_text = String::new();
         let mut prev: Option<String> = None;
-        for pass in 0..LOOP_COUNT {
+        // Dynamic loop count: 1 pass for small talk / greetings, up to LOOP_COUNT
+        // refinement passes for complex requests. Never zero.
+        let passes = loops.clamp(1, LOOP_COUNT);
+        for pass in 0..passes {
             if should_stop() {
                 break;
             }
@@ -427,7 +434,8 @@ impl EngineManager {
                 n_batch: if tuned { 2048 } else { 512 },
                 n_ubatch: if tuned { 512 } else { 256 },
                 flash_attn: true,
-                kv_q8: tuned,
+                kv_q8: false,
+                kv_fp8: tuned,
                 temperature: 0.7,
                 top_p: 0.9,
                 top_k: 40,
@@ -435,8 +443,10 @@ impl EngineManager {
                 seed: 20261229u32.wrapping_add(pass as u32),
                 greedy: false,
             };
-            let is_last = pass == LOOP_COUNT - 1;
-            let limit = if is_last { max_tokens } else { max_tokens.min(512) };
+            let is_last = pass + 1 == passes;
+            // Intermediate refinement passes get a tighter budget: they only
+            // draft the answer, the final pass carries the full max_tokens.
+            let limit = if is_last { max_tokens } else { max_tokens.min(384) };
             let raw = if is_last {
                 ctx.generate(&prompt, limit, &cfg, &mut |d: &str, _raw: &str| on_delta(d), should_stop)
             } else {

@@ -45,7 +45,7 @@ use std::path::{Path, PathBuf};
 
 pub use manager::{EngineManager, EngineStatus};
 
-/// How much VRAM the Default model set needs, in MiB (Dory2 Q8 ~4.2 GB, KV q8_0
+/// How much VRAM the Default model set needs, in MiB (Dory2 Q8 ~4.2 GB, FP8 KV
 /// 256k ~3.2 GB / f16 ~6.1 GB, SmolVLM + mmproj ~0.6 GB, Vulkan runtime
 /// headroom ~1.5 GB).
 pub const REQUIRED_VRAM_MB: u64 = 15_360;

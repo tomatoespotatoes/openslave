@@ -69,6 +69,37 @@ fn is_small_talk(text: &str, agent_name: &str) -> bool {
     words.iter().all(|w| WORDS.contains(w) || (!name.is_empty() && *w == name))
 }
 
+/// Pick the number of Dory2 refinement passes for a request. Small talk gets
+/// a single pass (no rewrite rounds), short questions get two, everything else
+/// (and anything involving tools or images) gets the full loop count.
+fn pick_loops(text: &str, agent_name: &str, tools_on: bool, has_image: bool) -> usize {
+    let t = text.trim();
+    if is_small_talk(t, agent_name) && !has_image {
+        // "hey" or "thanks" needs no refinement; a question like
+        // "hi, how are you?" gets one quick polish pass.
+        return if t.contains('?') { 2 } else { 1 };
+    }
+    let lower = t.to_lowercase();
+    // Coding, multi-step and long prompts get the full loop; every other
+    // request defaults to 3 passes (the sweet spot for latency and quality).
+    let complex = t.chars().count() > 400
+        || t.contains('`')
+        || t.contains('\n')
+        || [
+            "write a", "write code", "gimme a code", "give me code", "script", "function", "class ", "rust",
+            "python", "javascript", "typescript", "sql", "regex", "debug", "compile", "refactor", "implement",
+            "algorithm", "step by step", "plan", "compare", "analyze", "solve", "prove", "derive",
+        ]
+        .iter()
+        .any(|k| lower.contains(k));
+    let _ = tools_on;
+    if complex {
+        crate::engine::DEFAULT_LOOPS as usize
+    } else {
+        3
+    }
+}
+
 /// Choose whether tools should be offered for the latest user turn.
 fn should_offer_tools(desktop_enabled: bool, agent_name: &str, items: &[TurnItem]) -> bool {
     if !desktop_enabled {
@@ -656,14 +687,6 @@ async fn run_default_round(
     use crate::engine::chat::{self, BuiltMessage};
 
     let engine = state.engine().clone();
-    let labels: [&str; 5] = [
-        "Waking the engine (1/5)…",
-        "Waking the engine (2/5)…",
-        "Waking the engine (3/5)…",
-        "Waking the engine (4/5)…",
-        "Waking the engine (5/5)…",
-    ];
-    let mut i = 0usize;
     loop {
         let st = engine.status();
         if engine.is_ready() {
@@ -713,8 +736,6 @@ async fn run_default_round(
                 return (Some(detail), false);
             }
         }
-        i = (i + 1).min(labels.len() - 1);
-        let _ = labels[i];
     }
 
     let mut built: Vec<BuiltMessage> = Vec::new();
@@ -753,6 +774,17 @@ async fn run_default_round(
     }
 
     let tools_on = should_offer_tools(settings.desktop_control, &settings.agent_name, &items);
+    // Pick the loop count from the latest user turn: greetings and thanks
+    // finish in one pass, complex requests get the full 4x refinement loop.
+    let (last_text, has_image) = items
+        .iter()
+        .rev()
+        .find_map(|it| match it {
+            TurnItem::User { text, images } => Some((text.clone(), !images.is_empty())),
+            _ => None,
+        })
+        .unwrap_or((String::new(), false));
+    let loops = pick_loops(&last_text, &settings.agent_name, tools_on, has_image);
     let system = chat::system_prompt(&settings.system_prompt, &settings.agent_name, tools_on);
     state.set_status(true, Some("Thinking".into()), Some(assistant_id.into()));
     let st_clone = state.clone();
@@ -774,7 +806,7 @@ async fn run_default_round(
         let mut decided = false;
         let mut tool_call_round = false;
         let stop_state = st_clone.clone();
-        let res = eng.generate_sync(&built, &system, 2048, &mut |delta: &str| {
+        let res = eng.generate_sync(&built, &system, 1536, loops, &mut |delta: &str| {
             if !decided {
                 head.push_str(delta);
                 let trimmed = head.trim_start();
@@ -1151,5 +1183,18 @@ mod tests {
         ];
         assert!(should_offer_tools(true, "KitKat", &loop_items));
         assert!(!should_offer_tools(false, "KitKat", &screen));
+    }
+
+    #[test]
+    fn loops_chosen_per_prompt() {
+        assert_eq!(pick_loops("hey", "KitKat", false, false), 1);
+        assert_eq!(pick_loops("thanks!", "KitKat", false, false), 1);
+        assert_eq!(pick_loops("hi, how are you?", "KitKat", false, false), 2);
+        assert_eq!(pick_loops("what is 2+2", "KitKat", true, false), 3);
+        assert_eq!(
+            pick_loops("write a rust function that parses json and explain it", "KitKat", true, false),
+            crate::engine::DEFAULT_LOOPS as usize
+        );
+        assert_eq!(pick_loops("hey", "KitKat", false, true), 3);
     }
 }

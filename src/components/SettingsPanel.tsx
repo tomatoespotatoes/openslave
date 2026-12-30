@@ -167,7 +167,7 @@ function ModelCombobox({
         </span>
         <span className="combo-hint">
           {provider === "default"
-            ? "SmolVLM-500M vision · 4 loops · 256k ctx"
+            ? "SmolVLM-500M vision · adaptive loops · 256k ctx"
             : current?.hint ?? (provider === "anthropic" ? "messages API" : "chat completions API")}
         </span>
       </div>
@@ -276,9 +276,9 @@ function EngineCard({
       </div>
 
       <div className="engine-specs">
-        <span>{engine.loops}x loop</span>
+        <span>1-{engine.loops} loops</span>
         <span>{Math.round(engine.ctx / 1024)}k ctx</span>
-        <span>q8 / {gpu?.tuned ? "q8" : "f16"} KV</span>
+        <span>{gpu?.tuned ? "fp8" : "f16"} KV</span>
         <span className={gpu?.tuned ? "tuned" : ""}>{gpu?.tuned ? "RX 9070 XT tuned kernels" : "Vulkan path"}</span>
       </div>
 
@@ -301,7 +301,7 @@ function EngineCard({
       <div className="engine-models">
         <div className="engine-model">
           <span>Text</span>
-          <strong>Dory2.0-4B · Q8_0</strong>
+          <strong>Dory2.0-4B · Q8_0 + FP8 KV</strong>
         </div>
         <div className="engine-model">
           <span>Vision</span>

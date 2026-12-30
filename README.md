@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/chat-seen.png" width="270" alt="OpenSlave chat card in light mode: flat black ball with two white eyes, the name KitKat overlapping the ball, user messages in flat black bubbles on the right and agent replies as plain text" />
+  <img src="docs/images/chat-seen.png" width="270" alt="OpenSlave chat card in light mode: flat black ball with two white eyes, the name KitKat overlapping the ball, user messages as plain text on the right and agent replies split into flat black bubbles" />
   <img src="docs/images/dark-chat.png" width="270" alt="OpenSlave chat card in dark mode with a flat white ball" />
   <img src="docs/images/settings.png" width="270" alt="OpenSlave settings filling the whole card: QR code, model picker, engine status, theme and startup switches" />
 </p>
@@ -22,7 +22,7 @@
 
 - **Tray-first.** No app window. Click the tray icon and the page opens in your default browser at `http://<your-tailscale-ip>:7452` (right-click the tray icon for Open / Quit). It starts with Windows by default (toggle in settings).
 - **The KitKat ball.** A still flat circle, black on light and white on dark, with two single-color eyes that never blink and never change size. Its name sits in one place, slightly over the ball, on a small white chip with a soft shadow. Click the name to rename it. Default: **KitKat**.
-- **A flat chat.** Your messages sit on the right in flat black bubbles; agent replies are plain text directly on the card. Messages scroll up behind the ball and name. New messages slide in.
+- **A flat chat.** Your messages sit on the right as plain text with no bubble; agent replies are flat black bubbles, one per paragraph or thought, and a reply never streams inside a bubble. It appears complete, split into several bubbles. Messages scroll up behind the ball and name. New messages slide in.
 - **Only the answer.** Replies show the agent's final answer text. Reasoning and tool calls stay hidden, and nothing is shown while it is still thinking.
 - **Sent to Seen.** Under the latest message, **Sent** slides out and **Seen Just Now** slides in the moment the model produces its first token, then counts up.
 - **Just talk when you just talk.** Greetings and small talk get a text reply only. Tools are not even offered to the model for messages like "hey" or "thanks", so it will not take over your computer for no reason. Tools are used when you actually ask it to do something on your PC.
@@ -37,20 +37,20 @@ OpenSlave ships its own inference engine, bundled in the installer. Pick **Defau
 
 | | |
 |---|---|
-| **Text** | [Dory2.0-4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16), Q8_0 GGUF, **4x loop** (four passes per reply), **256k context**, 52 layers, 3072 hidden |
+| **Text** | [Dory2.0-4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16), Q8_0 weights with an **FP8 E4M3 KV cache**, **adaptive loops** (1 to 4 passes per reply), **256k context**, 52 layers, 3072 hidden |
 | **Vision** | [SmolVLM-500M-Instruct](https://huggingface.co/runanywhere/SmolVLM-500M-Instruct-GGUF/tree/main), Q8_0 + f16 mmproj; captions photos and screenshots for Dory2 |
 | **Memory** | needs a **16 GB VRAM** GPU (15.4 GB used). Both models live in VRAM; only the app stays in RAM |
-| **KV cache** | **q8_0** at 256k on the tuned path (3.2 GB), f16 at 256k on the normal path (6.1 GB) |
-| **RX 9070 XT** | tuned path: custom Vulkan kernels, rectangular GDN state scan (S_k=64, S_v=32) with `KHR_coopmat`, subgroup-clustered reduce, 4x loop `last_loop` cache, q8 KV, flash attention |
+| **KV cache** | **FP8 (E4M3)** at 256k on the tuned path (3.2 GB, native FP8 flash attention), f16 at 256k on the normal path (6.1 GB) |
+| **RX 9070 XT** | tuned path: custom Vulkan kernels, rectangular GDN state scan (S_k=64, S_v=32) with `KHR_coopmat`, subgroup-clustered reduce, adaptive loop `last_loop` cache, FP8 KV, flash attention |
 | **Other GPUs** | normal path: same engine, f16 KV, standard batch sizes, any Vulkan GPU with 16 GB VRAM |
 
 <p align="center">
-  <img src="docs/images/engine-default.png" width="250" alt="Settings: Default engine card with RX 9070 XT, 4x loop, 256k context, q8/q8 KV, tuned kernels" />
+  <img src="docs/images/engine-default.png" width="250" alt="Settings: Default engine card with RX 9070 XT, 1-4 loops, 256k context, fp8 KV, tuned kernels" />
   <img src="docs/images/engine-loaded.png" width="250" alt="Settings: Default engine loaded in VRAM" />
   <img src="docs/images/engine-models.png" width="250" alt="Model combobox with the Default group" />
 </p>
 
-How the 4x loop works: every reply runs the model four times. Passes 1 to 3 are silent refinements (the draft is fed back and the model is asked to rewrite it cleanly); pass 4 streams the final answer to the chat. Reasoning is kept out of the chat: only the user-facing answer is shown, and `<think>`, `</think>` or `<reasoning>` blocks are stripped. Images are captioned by SmolVLM first and the description is handed to Dory2 as text.
+How the adaptive loop works: the model picks the loop count for each request. Greetings and thanks run one pass, ordinary questions run three, and coding, multi-step or long requests run the full four. Extra passes are silent refinements (the draft is fed back and the model is asked to rewrite it cleanly); the last pass becomes the answer, buffered until complete and then split into bubbles. Reasoning is kept out of the chat: only the user-facing answer is shown, and `<think>`, `</think>` or `<reasoning>` blocks are stripped. Images are captioned by SmolVLM first and the description is handed to Dory2 as text.
 
 <p align="center">
   <img src="docs/images/engine-chat.png" width="270" alt="Answers from the built-in Dory2.0-4B engine in the flat chat card" />
@@ -68,6 +68,8 @@ The engine DLLs in `src-tauri/engine/` are built from a llama.cpp fork that adds
 | *Model picker: Default engine, OpenAI / Anthropic formats, or type any id* | *Payments wait for an explicit Yes* |
 | ![Dark settings](docs/images/settings-dark.png) | ![Tool run in chat](docs/images/tool-run.png) |
 | *Dark mode, every color flips instantly* | *Tool run: only the answer text is shown* |
+| ![Multi-bubble answer from the built-in engine](docs/images/multi-bubble.png) | ![Chat with multiple bubbles in a row](docs/images/chat-seen.png) |
+| *One bubble per paragraph, nothing streams inside a bubble* | *User messages are plain text, agent replies are bubbles* |
 
 ### On your phone
 
@@ -85,7 +87,7 @@ Download the installer from [Releases](https://github.com/tomatoespotatoes/opens
 
 | Installer | Notes |
 |---|---|
-| `OpenSlave_1.2.3_x64-setup.exe` | NSIS installer, per-user. One file. |
+| `OpenSlave_1.2.4_x64-setup.exe` | NSIS installer, per-user. One file. |
 
 The installer is unsigned, so SmartScreen may ask for **More info** then **Run anyway**. After installing, OpenSlave appears in the system tray (and starts with Windows). Clicking the tray icon opens the page in your browser; there is no dev URL involved.
 
@@ -131,7 +133,7 @@ npm run tauri:dev       # live-reload development (dev URL only in dev config)
 
 Output:
 
-- `src-tauri/target/release/bundle/nsis/OpenSlave_1.2.3_x64-setup.exe`
+- `src-tauri/target/release/bundle/nsis/OpenSlave_1.2.4_x64-setup.exe`
 
 Release builds never embed the dev server URL (`tauri.dev.conf.json` is only used by `tauri:dev`), so the installed app always opens its bundled UI.
 
@@ -166,7 +168,7 @@ node qa/screenshot.mjs qa/shots      # drives the live UI at http://127.0.0.1:74
 |    - /api/state, /api/messages, /api/settings, /api/engine ...  |
 |                    |                                            |
 |  chat loop ---+--> Default engine (in-process, Vulkan)          |
-|               |      Dory2.0-4B 4x loop 256k q8  +  SmolVLM-500M|
+|               |      Dory2.0-4B adaptive loops 256k fp8 + SmolVLM-500M|
 |               |      both fully in VRAM, RX 9070 XT tuned path |
 |               +--> Custom: OpenAI / Anthropic streaming         |
 |                    |                                            |
@@ -178,14 +180,14 @@ node qa/screenshot.mjs qa/shots      # drives the live UI at http://127.0.0.1:74
 - `src/`: React + TypeScript UI (the same bundle runs inside the desktop webview and in phone browsers, talking to the local server).
 - `src-tauri/src/lib.rs`: tray, browser launch, autostart, commands.
 - `src-tauri/src/server.rs`: HTTP/WS server on port 7452, static assets embedded.
-- `src-tauri/src/llm.rs`: provider streaming, Default engine round (captions, 4x loop, tools), message state and receipts.
+- `src-tauri/src/llm.rs`: provider streaming, Default engine round (captions, adaptive loop, tools), message state and receipts.
 - `src-tauri/src/engine/`: built-in engine. `gpu.rs` (Vulkan adapter + VRAM detect, RX 9070 XT detection), `llama.rs` (dlopen of the bundled DLLs, context, sampling), `vision.rs` (SmolVLM via `mtmd`), `manager.rs` (download, VRAM budget, model lifetimes), `chat.rs` (prompt template, thinking split and streaming answer filter, tool-call parsing).
 - `src-tauri/src/tools.rs`: desktop tools and the payment confirmation gate.
 - `src-tauri/src/state.rs` / `settings.rs`: shared state persisted to `%APPDATA%\com.openslave.app`.
 
 ## Releases
 
-Pushing a tag like `v1.2.3` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the single NSIS installer on Windows and attaches it to the GitHub release.
+Pushing a tag like `v1.2.4` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the single NSIS installer on Windows and attaches it to the GitHub release.
 
 ## License
 

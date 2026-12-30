@@ -259,17 +259,18 @@
   align-items: flex-end;
   gap: 6px;
 }
+/* User messages: plain text, no bubble */
 .user-text {
   margin: 0;
-  color: var(--agent-fg);
-  background: var(--agent);
-  border-radius: 16px;
-  padding: 11px 15px;
+  color: var(--fg-soft);
+  background: none;
+  border-radius: 0;
+  padding: 0 2px;
   font-size: 14.5px;
   line-height: 1.52;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  text-align: left;
+  text-align: right;
 }
 .attachments {
   display: flex;
@@ -299,9 +300,11 @@
   white-space: nowrap;
 }
 
-/* Agent replies are plain text directly on the card, no bubble */
+/* Agent replies: one bubble per thought/paragraph, flat, no glow or shadow.
+   Bubbles never stream; they appear complete. */
 .row-agent {
   align-items: flex-start;
+  gap: 6px;
 }
 .row-confirm {
   align-items: stretch;
@@ -309,38 +312,27 @@
 .row-confirm .confirm {
   max-width: 100%;
 }
-.agent-text {
-  max-width: 100%;
-  background: none;
-  border-radius: 0;
-  padding: 4px 2px;
-  color: var(--fg);
-  font-size: 15px;
+.agent-bubble {
+  max-width: 92%;
+  background: var(--agent);
+  color: var(--agent-fg);
+  border-radius: 16px;
+  padding: 10px 14px;
+  font-size: 14.5px;
   line-height: 1.52;
   overflow-wrap: anywhere;
   position: relative;
 }
-.agent-text.is-error {
+.agent-bubble .md-code {
+  background: rgba(127, 127, 127, 0.22);
+}
+.agent-bubble.is-error {
+  background: #fde7e5;
   color: #b42318;
 }
-:root[data-theme="dark"] .agent-text.is-error {
+:root[data-theme="dark"] .agent-bubble.is-error {
+  background: #3a1614;
   color: #f97066;
-}
-
-.caret {
-  display: inline-block;
-  width: 7px;
-  height: 15px;
-  margin-left: 3px;
-  vertical-align: -2px;
-  background: var(--fg);
-  border-radius: 2px;
-  animation: caret-blink 0.9s steps(1) infinite;
-}
-@keyframes caret-blink {
-  50% {
-    opacity: 0;
-  }
 }
 
 /* Mini markdown inside agent replies */

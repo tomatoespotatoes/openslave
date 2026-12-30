@@ -1,7 +1,7 @@
 {
   "name": "openslave",
   "private": true,
-  "version": "1.2.3",
+  "version": "1.2.4",
   "type": "module",
   "description": "A tray-resident desktop agent that lives in a side-docked card, talks to any OpenAI- or Anthropic-compatible model, and controls your PC.",
   "scripts": {

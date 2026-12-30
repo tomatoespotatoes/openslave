@@ -42,6 +42,44 @@ function EmptyState({ agentName }: { agentName: string }) {
   );
 }
 
+/// Split an agent reply into separate chat bubbles. Code blocks and lists
+/// stay intact; paragraphs split on blank lines and at sentence boundaries
+/// so each bubble holds one self-contained thought.
+export function splitReply(text: string): string[] {
+  const out: string[] = [];
+  const flush = (para: string) => {
+    if (!para.trim()) return;
+    const sentences = para.match(/[^.!?\n]+[.!?]+["')\]]*|[^.!?\n]+$/g) ?? [para];
+    let cur = "";
+    for (const s of sentences) {
+      const piece = s.trim();
+      if (!piece) continue;
+      const next = cur ? `${cur} ${piece}` : piece;
+      if (next.length > 180 && cur) {
+        out.push(cur.trim());
+        cur = piece;
+      } else {
+        cur = next;
+      }
+    }
+    if (cur.trim()) out.push(cur.trim());
+  };
+  const paras = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  for (const p of paras) {
+    if (/^([-*+]|\d+\.)\s/.test(p) || p.startsWith("```")) {
+      out.push(p);
+      continue;
+    }
+    // A paragraph that contains a code block or list inside it.
+    if (p.includes("```") || /\n\s*([-*+]|\d+\.)\s/.test(p)) {
+      out.push(p);
+      continue;
+    }
+    flush(p);
+  }
+  return out.length ? out : [text.trim()];
+}
+
 export function ChatHistory({ messages, generating, pendingConfirms, now, agentName, onConfirm, onRetry }: ChatHistoryProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -114,14 +152,17 @@ export function ChatHistory({ messages, generating, pendingConfirms, now, agentN
                 </div>
               );
             }
-            // While the agent is still thinking (no answer text yet) show nothing at all.
-            if (m.streaming && !m.content.trim()) return null;
+            // Agent replies never stream into bubbles: wait until the answer is
+            // complete, then show it as one or more bubbles.
+            if (m.streaming || !m.content.trim()) return null;
+            const parts = splitReply(m.content);
             return (
               <div className="row row-agent" key={m.id}>
-                <div className={`agent-text ${m.error ? "is-error" : ""}`}>
-                  <MessageContent text={m.content} />
-                  {m.streaming && m.content && <span className="caret" aria-hidden="true" />}
-                </div>
+                {parts.map((part, i) => (
+                  <div className={`agent-bubble ${m.error ? "is-error" : ""}`} key={`${m.id}-${i}`}>
+                    <MessageContent text={part} />
+                  </div>
+                ))}
                 {m.error && m.id === lastAssistantId && (
                   <button
                     type="button"

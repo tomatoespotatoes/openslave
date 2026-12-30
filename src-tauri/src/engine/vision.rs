@@ -164,6 +164,7 @@ impl VisionModel {
             n_ubatch,
             flash_attn: true,
             kv_q8: false,
+            kv_fp8: false,
             temperature: 0.0,
             top_p: 0.9,
             top_k: 1,

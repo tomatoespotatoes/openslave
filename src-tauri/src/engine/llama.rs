@@ -15,6 +15,9 @@ use std::sync::OnceLock;
 
 pub const GGML_TYPE_F16: i32 = 1;
 pub const GGML_TYPE_Q8_0: i32 = 8;
+/// FP8 E4M3 (1 byte per value, per-tensor scale). Matches `GGML_TYPE_F8_E4M3`
+/// in the bundled engine fork.
+pub const GGML_TYPE_F8_E4M3: i32 = 43;
 pub const LLAMA_FLASH_ATTN_TYPE_ENABLED: i32 = 1;
 
 /// `enum llama_load_mode`: -1 auto, 0 none (no mmap, no mlock, no direct I/O),
@@ -479,6 +482,7 @@ pub struct GenConfig {
     pub n_ubatch: u32,
     pub flash_attn: bool,
     pub kv_q8: bool,
+    pub kv_fp8: bool,
     pub temperature: f32,
     pub top_p: f32,
     pub top_k: i32,
@@ -494,7 +498,8 @@ impl Default for GenConfig {
             n_batch: 2048,
             n_ubatch: 512,
             flash_attn: true,
-            kv_q8: true,
+            kv_q8: false,
+            kv_fp8: true,
             temperature: 0.7,
             top_p: 0.9,
             top_k: 40,
@@ -528,8 +533,23 @@ impl Context {
             p.n_threads = 4;
             p.n_threads_batch = 4;
             p.flash_attn_type = if cfg.flash_attn { LLAMA_FLASH_ATTN_TYPE_ENABLED } else { 0 };
-            p.type_k = if cfg.kv_q8 { GGML_TYPE_Q8_0 } else { GGML_TYPE_F16 };
-            p.type_v = if cfg.kv_q8 { GGML_TYPE_Q8_0 } else { GGML_TYPE_F16 };
+            // FP8 E4M3 KV cache is the default (half of f16, same size as q8_0
+            // but with the faster native FP8 flash-attention path). `kv_fp8`
+            // selects FP8, `kv_q8` keeps q8_0, otherwise f16.
+            p.type_k = if cfg.kv_fp8 {
+                GGML_TYPE_F8_E4M3
+            } else if cfg.kv_q8 {
+                GGML_TYPE_Q8_0
+            } else {
+                GGML_TYPE_F16
+            };
+            p.type_v = if cfg.kv_fp8 {
+                GGML_TYPE_F8_E4M3
+            } else if cfg.kv_q8 {
+                GGML_TYPE_Q8_0
+            } else {
+                GGML_TYPE_F16
+            };
             let ctx = (a.new_context)(model, p);
             if ctx.is_null() {
                 return None;
