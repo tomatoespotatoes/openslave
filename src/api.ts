@@ -92,9 +92,8 @@ export const api = {
     if (isTauri()) {
       return invoke("set_autostart", { enabled });
     }
-    // On the phone the toggle just stores the preference.
-    await postJson("/api/settings", { autostart: enabled });
-    return { ok: true };
+    const r = await postJson<{ ok?: boolean; error?: string }>("/api/settings", { autostart: enabled });
+    return { ok: r.ok !== false, error: r.error };
   },
 
   async engineDownload(): Promise<{ ok: boolean; error?: string }> {

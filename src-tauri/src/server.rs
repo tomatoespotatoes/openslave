@@ -172,16 +172,12 @@ async fn get_state(State(state): State<AppState>, headers: HeaderMap) -> Json<Va
     Json(json!(state.snapshot(desktop)))
 }
 
-/// The phone UI must not be able to reconfigure the agent or run its tools.
+/// The phone may change every setting too, so nothing here is desktop-only.
+/// Kept as a single place in case a future endpoint needs to be locked down.
+#[allow(dead_code)]
 fn is_remote(headers: &HeaderMap) -> bool {
-    let origin = headers.get("origin").and_then(|v| v.to_str().ok()).unwrap_or("");
-    let desktop = origin.starts_with("tauri://")
-        || origin.starts_with("http://tauri.localhost")
-        || origin.starts_with("https://tauri.localhost");
-    let local = origin.starts_with("http://127.0.0.1:7452")
-        || origin.starts_with("http://localhost:7452")
-        || origin.starts_with("http://[::1]:7452");
-    !(desktop || local)
+    let _ = headers;
+    false
 }
 
 /// Convenience for callers that want the plain (non-desktop) snapshot.
@@ -255,10 +251,7 @@ async fn cancel(State(state): State<AppState>) -> Json<Value> {
     Json(json!({ "ok": true }))
 }
 
-async fn clear_messages(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {
-    if is_remote(&headers) {
-        return Json(json!({ "ok": false, "error": "Chat history can only be cleared on the desktop." }));
-    }
+async fn clear_messages(State(state): State<AppState>, _headers: HeaderMap) -> Json<Value> {
     if state.status().generating {
         return Json(json!({ "ok": false, "error": "The agent is still responding." }));
     }
@@ -271,10 +264,7 @@ struct RenameBody {
     name: String,
 }
 
-async fn rename(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<RenameBody>) -> Json<Value> {
-    if is_remote(&headers) {
-        return Json(json!({ "ok": false, "error": "Settings can only be changed on the desktop." }));
-    }
+async fn rename(State(state): State<AppState>, _headers: HeaderMap, Json(body): Json<RenameBody>) -> Json<Value> {
     let mut s = state.settings();
     s.agent_name = body.name;
     s.sanitize();
@@ -289,10 +279,7 @@ async fn engine_status(State(state): State<AppState>) -> Json<Value> {
     Json(json!(state.engine().status()))
 }
 
-async fn engine_download(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {
-    if is_remote(&headers) {
-        return Json(json!({ "ok": false, "error": "The engine can only be managed on the desktop." }));
-    }
+async fn engine_download(State(state): State<AppState>, _headers: HeaderMap) -> Json<Value> {
     let engine = state.engine().clone();
     let st = state.clone();
     tokio::spawn(async move {
@@ -306,10 +293,7 @@ async fn engine_cancel(State(state): State<AppState>) -> Json<Value> {
     Json(json!({ "ok": true }))
 }
 
-async fn engine_load(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {
-    if is_remote(&headers) {
-        return Json(json!({ "ok": false, "error": "The engine can only be managed on the desktop." }));
-    }
+async fn engine_load(State(state): State<AppState>, _headers: HeaderMap) -> Json<Value> {
     let engine = state.engine().clone();
     if engine.is_ready() {
         return Json(json!({ "ok": true }));
@@ -339,10 +323,7 @@ async fn engine_load(State(state): State<AppState>, headers: HeaderMap) -> Json<
     Json(json!({ "ok": true }))
 }
 
-async fn engine_unload(State(state): State<AppState>, headers: HeaderMap) -> Json<Value> {
-    if is_remote(&headers) {
-        return Json(json!({ "ok": false, "error": "The engine can only be managed on the desktop." }));
-    }
+async fn engine_unload(State(state): State<AppState>, _headers: HeaderMap) -> Json<Value> {
     state.engine().unload();
     Json(json!({ "ok": true }))
 }
@@ -363,29 +344,46 @@ async fn resolve_confirm(
 
 async fn update_settings(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    _headers: HeaderMap,
     Json(patch): Json<Value>,
 ) -> Json<Value> {
-    if is_remote(&headers) {
-        return Json(json!({ "ok": false, "error": "Settings can only be changed on the desktop." }));
-    }
+    let before = state.settings();
     let mut current = serde_json::to_value(state.settings()).unwrap_or_else(|_| json!({}));
     if let (Some(obj), Some(patch_obj)) = (current.as_object_mut(), patch.as_object()) {
         for (k, v) in patch_obj {
-            // Never let a client blank out an existing secret by sending empty string unless intended.
             obj.insert(k.clone(), v.clone());
         }
     }
     let mut s: Settings = serde_json::from_value(current).unwrap_or_default();
     s.sanitize();
-    let port_changed = s.port != state.settings().port;
+    let port_changed = s.port != before.port;
+    let autostart_changed = s.autostart != before.autostart;
     *state.0.settings.write().unwrap() = s.clone();
     state.save_settings(&s);
     state.emit("settings", json!(s));
+    if autostart_changed {
+        if let Some(app) = state.0.app.get() {
+            use tauri_plugin_autostart::ManagerExt;
+            let manager = app.autolaunch();
+            let res = if s.autostart { manager.enable() } else { manager.disable() };
+            if let Err(e) = res {
+                let mut s2 = state.settings();
+                s2.autostart = !s.autostart;
+                *state.0.settings.write().unwrap() = s2.clone();
+                state.save_settings(&s2);
+                state.emit("settings", json!(s2));
+                return Json(json!({ "ok": false, "error": e.to_string(), "settings": s2 }));
+            }
+        }
+    }
     if port_changed {
         restart_server(state.clone(), s.port);
     }
-    Json(json!(s))
+    let mut out = serde_json::to_value(&s).unwrap_or_else(|_| json!({}));
+    if let Some(obj) = out.as_object_mut() {
+        obj.insert("ok".into(), json!(true));
+    }
+    Json(out)
 }
 
 pub fn restart_server(state: AppState, port: u16) {

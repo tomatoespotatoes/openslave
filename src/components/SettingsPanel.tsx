@@ -238,14 +238,12 @@ const ENGINE_STATE_LABEL: Record<string, string> = {
 /** Built-in Default engine card: GPU, VRAM budget, models, download / load / unload. */
 function EngineCard({
   engine,
-  desktop,
   onDownload,
   onCancel,
   onLoad,
   onUnload,
 }: {
   engine: EngineStatus;
-  desktop: boolean;
   onDownload: () => void;
   onCancel: () => void;
   onLoad: () => void;
@@ -257,7 +255,7 @@ function EngineCard({
   const stateLabel = ENGINE_STATE_LABEL[engine.state] ?? engine.state;
   const tone =
     engine.state === "ready" ? "ok" : engine.state === "error" || engine.state === "unavailable" ? "bad" : engine.state === "download" ? "warn" : "busy";
-  const canManage = desktop;
+  const canManage = true;
 
   return (
     <div className={`engine-card tone-${tone}`}>
@@ -489,12 +487,6 @@ export function SettingsPanel({
           </button>
         </div>
 
-        {!desktop && (
-          <div className="remote-note" role="status">
-            Viewing from your phone, settings can only be changed on the desktop.
-          </div>
-        )}
-
         <div className="search-wrap">
           <input
             className="search-input"
@@ -571,7 +563,6 @@ export function SettingsPanel({
                   {engine ? (
                     <EngineCard
                       engine={engine}
-                      desktop={desktop}
                       onDownload={onEngineDownload}
                       onCancel={onEngineCancel}
                       onLoad={onEngineLoad}

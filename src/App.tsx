@@ -19,7 +19,7 @@ const DEFAULT_SETTINGS: Settings = {
   desktopControl: true,
   port: 7452,
 };
-const DEFAULT_INFO: Info = { tailscaleIp: "100.64.0.1", port: 7452, url: "http://100.64.0.1:7452", version: "1.2.1", platform: "windows" };
+const DEFAULT_INFO: Info = { tailscaleIp: "100.64.0.1", port: 7452, url: "http://100.64.0.1:7452", version: "1.2.2", platform: "windows" };
 
 type PanelState = "open" | "closing" | "closed";
 
@@ -248,18 +248,13 @@ export default function App() {
     await api.cancel().catch(() => {});
   };
 
-  const isRemote = !desktop && !tauri;
-  const remoteWarn = () => showToast("Settings can only be changed on the desktop.");
-
   const updateSettings = async (patch: Partial<Settings>) => {
-    if (isRemote) return remoteWarn();
     setSettings((s) => ({ ...s, ...patch }));
     const saved = await api.updateSettings(patch).catch(() => null);
-    if (saved) setSettings(saved);
+    if (saved && saved.agentName) setSettings(saved);
   };
 
   const toggleAutostart = async (enabled: boolean) => {
-    if (isRemote) return remoteWarn();
     setSettings((s) => ({ ...s, autostart: enabled }));
     const res = await api.setAutostart(enabled).catch((e) => ({ ok: false, error: String(e) }));
     if (!res.ok) {
@@ -269,9 +264,8 @@ export default function App() {
   };
 
   const rename = async (name: string) => {
-    if (isRemote) return remoteWarn();
     const saved = await api.rename(name).catch(() => null);
-    if (saved) setSettings(saved);
+    if (saved && saved.agentName) setSettings(saved);
   };
 
   const confirm = async (id: string, approve: boolean) => {
@@ -280,13 +274,11 @@ export default function App() {
   };
 
   const clearHistory = async () => {
-    if (isRemote) return remoteWarn();
     const res = await api.clear().catch((e) => ({ ok: false, error: String(e) }));
     if (!res.ok) showToast(res.error || "Could not clear history");
   };
 
   const engineAction = async (fn: () => Promise<{ ok: boolean; error?: string }>) => {
-    if (isRemote) return remoteWarn();
     const res = await fn().catch((e) => ({ ok: false, error: String(e) }));
     if (!res.ok && res.error) showToast(res.error);
   };
@@ -351,7 +343,7 @@ export default function App() {
               onCommit={(v) => {
                 if (v !== settings.agentName) void rename(v);
               }}
-              editable={!isRemote}
+              editable
             />
           </div>
 

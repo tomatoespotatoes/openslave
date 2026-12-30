@@ -77,7 +77,7 @@ The engine DLLs in `src-tauri/engine/` are built from a llama.cpp fork that adds
   <img src="docs/images/mobile-settings.png" width="240" alt="OpenSlave settings on a phone with the QR code" />
 </p>
 
-Scan the QR code in **Settings** with your phone while Tailscale is on. The phone gets the chat, attachments (camera opens the native camera app over plain http), and the payment Yes/No prompt. Settings are read-only from the phone.
+Scan the QR code in **Settings** with your phone while Tailscale is on. The phone gets the chat, attachments (camera opens the native camera app over plain http), the payment Yes/No prompt, and full **Settings**: every switch, field, engine button and rename works from the phone too and applies on the desktop right away.
 
 ## Install
 
@@ -85,7 +85,7 @@ Download the installer from [Releases](https://github.com/tomatoespotatoes/opens
 
 | Installer | Notes |
 |---|---|
-| `OpenSlave_1.2.1_x64-setup.exe` | NSIS installer, per-user. One file. |
+| `OpenSlave_1.2.2_x64-setup.exe` | NSIS installer, per-user. One file. |
 
 The installer is unsigned, so SmartScreen may ask for **More info** then **Run anyway**. After installing, OpenSlave appears in the system tray (and starts with Windows). Release builds always load the bundled UI; they never open a browser or a local dev URL.
 
@@ -131,7 +131,7 @@ npm run tauri:dev       # live-reload development (dev URL only in dev config)
 
 Output:
 
-- `src-tauri/target/release/bundle/nsis/OpenSlave_1.2.1_x64-setup.exe`
+- `src-tauri/target/release/bundle/nsis/OpenSlave_1.2.2_x64-setup.exe`
 
 Release builds never embed the dev server URL (`tauri.dev.conf.json` is only used by `tauri:dev`), so the installed app always opens its bundled UI.
 
@@ -185,7 +185,7 @@ node qa/screenshot.mjs qa/shots      # drives the live UI at http://127.0.0.1:74
 
 ## Releases
 
-Pushing a tag like `v1.2.1` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the single NSIS installer on Windows and attaches it to the GitHub release.
+Pushing a tag like `v1.2.2` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the single NSIS installer on Windows and attaches it to the GitHub release.
 
 ## License
 
