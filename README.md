@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>A desktop agent that lives in your system tray and slides out as a side-docked card.</strong><br/>
-  One click on the tray icon opens a flat white card with a blinking ball named <em>KitKat</em>.
+  One click on the tray icon opens a flat white card with a black circle named <em>KitKat</em>.
   Chat with the built-in local <strong>Default engine</strong> or any OpenAI- / Anthropic-format model, and let it take over your PC, with payments held until you say <em>yes</em>.
 </p>
 
@@ -21,10 +21,11 @@
 ## What it is
 
 - **Tray-first.** No main window. Click the tray icon to open the card from the left edge; click again (or press `Esc`) to tuck it away. It starts with Windows by default (toggle in settings).
-- **The KitKat ball.** A flat circle, black on light and white on dark, with two single-color eyes that blink on their own. Its name sits in one place, slightly over the ball. Click the name to rename it. Default: **KitKat**.
+- **The KitKat ball.** A still flat circle, black on light and white on dark, with two single-color eyes that never blink and never change size. Its name sits in one place, slightly over the ball, on a small white chip with a soft shadow. Click the name to rename it. Default: **KitKat**.
 - **A flat chat.** Your messages sit on the right in flat black bubbles; agent replies are plain text directly on the card. Messages scroll up behind the ball and name. New messages slide in.
-- **Only the answer.** Replies show the agent's final answer text. Reasoning and tool calls stay hidden.
-- **Sent to Seen.** Under the latest message, **Sent** slides out and **Seen · Just Now** slides in the moment the model produces its first token, then counts up.
+- **Only the answer.** Replies show the agent's final answer text. Reasoning and tool calls stay hidden, and nothing is shown while it is still thinking.
+- **Sent to Seen.** Under the latest message, **Sent** slides out and **Seen Just Now** slides in the moment the model produces its first token, then counts up.
+- **Just talk when you just talk.** Greetings and small talk get a text reply only. Tools are not even offered to the model for messages like "hey" or "thanks", so it will not take over your computer for no reason. Tools are used when you actually ask it to do something on your PC.
 - **A flat composer.** `+` expands the pill to show **Camera**, **Photo** and **File**. The round send button carries an up-arrow; while the agent is working it becomes a stop button.
 - **Settings fill the whole card.** One searchable page with no shadows, no glows and no uppercase labels. Theme snaps between light (default) and dark.
 - **Phone access over Tailscale.** The same card is served at `http://<your-tailscale-ip>:7452`. The settings page shows a QR code for exactly that address.
@@ -49,7 +50,7 @@ OpenSlave ships its own inference engine, bundled in the installer. Pick **Defau
   <img src="docs/images/engine-models.png" width="250" alt="Model combobox with the Default group" />
 </p>
 
-How the 4x loop works: every reply runs the model four times. Passes 1 to 3 are silent refinements (the previous attempt is fed back with a re-check instruction); pass 4 streams the final answer to the chat. Reasoning is kept out of the chat: only the text after the closing `</think>` tag is shown. Images are captioned by SmolVLM first and the description is handed to Dory2 as text.
+How the 4x loop works: every reply runs the model four times. Passes 1 to 3 are silent refinements (the draft is fed back and the model is asked to rewrite it cleanly); pass 4 streams the final answer to the chat. Reasoning is kept out of the chat: only the user-facing answer is shown, and `<think>`, `</think>` or `<reasoning>` blocks are stripped. Images are captioned by SmolVLM first and the description is handed to Dory2 as text.
 
 <p align="center">
   <img src="docs/images/engine-chat.png" width="270" alt="Answers from the built-in Dory2.0-4B engine in the flat chat card" />
@@ -84,7 +85,7 @@ Download the installer from [Releases](https://github.com/tomatoespotatoes/opens
 
 | Installer | Notes |
 |---|---|
-| `OpenSlave_1.2.0_x64-setup.exe` | NSIS installer, per-user. One file. |
+| `OpenSlave_1.2.1_x64-setup.exe` | NSIS installer, per-user. One file. |
 
 The installer is unsigned, so SmartScreen may ask for **More info** then **Run anyway**. After installing, OpenSlave appears in the system tray (and starts with Windows). Release builds always load the bundled UI; they never open a browser or a local dev URL.
 
@@ -98,7 +99,7 @@ Open **Settings** (gear, top right):
 
 ## Agent tools
 
-When **Desktop control** is on (default), the model can call these tools at any time with no confirmation prompt, like openSkydive in its permissive mode:
+When **Desktop control** is on (default), the model can call these tools with no confirmation prompt, like openSkydive in its permissive mode. Tools are only offered for real computer requests, not for greetings or small talk:
 
 | Tool | What it does |
 |---|---|
@@ -116,7 +117,7 @@ When **Desktop control** is on (default), the model can call these tools at any 
 
 ## Prompt rules
 
-The agent's system prompt asks it to answer in plain text, keep reasoning inside `<think>...</think>`, never use em dashes, and not use emojis unless the user asks for them. The chat only displays the user-facing answer text; reasoning and tool calls are never part of the reply.
+The agent's system prompt asks it to answer in plain text, keep reasoning inside `<think>...</think>`, only call a tool when the user clearly asks for something on their computer, never use em dashes, and not use emojis unless the user asks for them. The chat only displays the user-facing answer text; reasoning and tool calls are never part of the reply.
 
 ## Build from source
 
@@ -130,7 +131,7 @@ npm run tauri:dev       # live-reload development (dev URL only in dev config)
 
 Output:
 
-- `src-tauri/target/release/bundle/nsis/OpenSlave_1.2.0_x64-setup.exe`
+- `src-tauri/target/release/bundle/nsis/OpenSlave_1.2.1_x64-setup.exe`
 
 Release builds never embed the dev server URL (`tauri.dev.conf.json` is only used by `tauri:dev`), so the installed app always opens its bundled UI.
 
@@ -184,7 +185,7 @@ node qa/screenshot.mjs qa/shots      # drives the live UI at http://127.0.0.1:74
 
 ## Releases
 
-Pushing a tag like `v1.2.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the single NSIS installer on Windows and attaches it to the GitHub release.
+Pushing a tag like `v1.2.1` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the single NSIS installer on Windows and attaches it to the GitHub release.
 
 ## License
 

@@ -402,16 +402,20 @@ impl EngineManager {
             let mut msgs = messages.to_vec();
             if pass > 0 {
                 if let Some(p) = &prev {
-                    if let Some(BuiltMessage::User { text, .. }) = msgs.iter_mut().find(|x| matches!(x, BuiltMessage::User { .. })) {
-                        *text = format!(
-                            "{}\n\n[Your previous attempt, pass {}/{}]\n{}\n\n[Pass {}/{}] Re-check that answer carefully, fix any mistakes or missing steps, and answer concisely.",
-                            text,
-                            pass,
-                            LOOP_COUNT,
-                            p.trim(),
-                            pass + 1,
-                            LOOP_COUNT
-                        );
+                    let prev_text = p.trim();
+                    if prev_text.is_empty() {
+                        // Nothing came out of the previous pass; a re-check has
+                        // nothing to work with, so this pass is the final one.
+                        msgs = messages.to_vec();
+                    } else {
+                        msgs.push(BuiltMessage::Assistant {
+                            text: prev_text.to_string(),
+                            tool_call: None,
+                        });
+                        msgs.push(BuiltMessage::User {
+                            text: "Rewrite your last answer. Fix any mistakes, keep it short and natural, and reply with the final answer only.".into(),
+                            images: vec![],
+                        });
                     }
                 }
             }
@@ -438,6 +442,9 @@ impl EngineManager {
             } else {
                 ctx.generate(&prompt, limit, &cfg, &mut |_d: &str, _raw: &str| {}, should_stop)
             };
+            // The prompt opens the think block, so the answer is the text after
+            // the last closing tag. If a draft somehow slipped an unclosed
+            // think block, keep only the text after the final tag.
             let answer = crate::engine::chat::streaming_answer(&raw, true);
             if std::env::var("OPENSLAVE_DEBUG_RAW").is_ok() {
                 let path = models_dir(self.inner.data_dir.clone()).join("last_raw.txt");

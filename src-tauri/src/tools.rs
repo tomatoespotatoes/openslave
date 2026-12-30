@@ -27,7 +27,7 @@ pub fn tool_definitions(desktop_enabled: bool) -> Vec<Value> {
             "type": "function",
             "function": {
                 "name": "screenshot",
-                "description": "Capture the user's screen as an image. Coordinates you pass to mouse tools use the logical width and height returned by this tool (and shown on the image).",
+                "description": "Capture the user's screen as an image. Only call this when the user asks about what is on their screen or asks you to do something that needs seeing the screen. Never call it for greetings or simple questions. Coordinates you pass to mouse tools use the logical width and height returned by this tool (and shown on the image).",
                 "parameters": { "type": "object", "properties": {}, "required": [] }
             }
         }),

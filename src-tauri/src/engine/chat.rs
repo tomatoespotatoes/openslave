@@ -20,12 +20,13 @@ pub enum BuiltMessage {
 
 pub fn system_prompt(settings_prompt: &str, agent_name: &str, tools_enabled: bool) -> String {
     let mut p = format!(
-        "{}\n\nYou are {}. Today is {}. Answer in plain text; when you use a tool write the tool call as <tool_call>...</tool_call> using the tool definitions given below. Put your reasoning inside <think>...</think> and then give the user-facing answer. The user only sees the user-facing answer, never your reasoning or tool calls. Never use em dashes. Do not use emojis unless the user explicitly asks for them.",
+        "{}\n\nYou are {}. Today is {}. Answer in plain text. Put your reasoning inside <think>...</think> and then give the user-facing answer. The user only sees the user-facing answer, never your reasoning or tool calls. Never use em dashes. Do not use emojis unless the user explicitly asks for them. Only use a tool when the user clearly asks you to do something on their computer; if no tools are listed, do not call any tool, just reply in text.",
         settings_prompt.trim(),
         agent_name,
         chrono::Local::now().format("%Y-%m-%d %H:%M")
     );
     if tools_enabled {
+        p.push_str("\n\nYou have a set of computer tools listed below. Only call a tool when the user asks you to do something on their computer. For greetings, small talk and ordinary questions, do not call any tool: just reply in text. To call a tool, write the call as <tool_call>...</tool_call> using the tool definitions below.");
         let defs = crate::tools::tool_definitions(true);
         p.push_str("\n\n# Tools\n\nYou have access to the following functions:\n\n<tools>");
         for d in &defs {
@@ -175,17 +176,54 @@ pub fn split_thinking(raw: &str) -> (String, String) {
 /// `</think>` closing tag has been produced, then everything after it.
 /// `opened_think` is true when the prompt ends with an open `<think>` block.
 pub fn streaming_answer(raw: &str, opened_think: bool) -> String {
-    if let Some(end) = raw.rfind("</think>") {
-        return raw[end + 8..].trim_start().to_string();
+    // Reasoning can show up as <think>...</think>, </think>...</think> or, because
+    // the model copies the prompt wording, a <reasoning>...</reasoning> block.
+    // Remove every complete reasoning block, then treat anything before a stray
+    // closing tag as reasoning too.
+    const OPENERS: [&str; 2] = ["<think>", "<reasoning>"];
+    const CLOSERS: [&str; 2] = ["</think", "</reasoning"];
+    let mut text = raw.to_string();
+    let mut saw_close = false;
+    loop {
+        let lower = text.to_lowercase();
+        let opener = OPENERS
+            .iter()
+            .filter_map(|t| lower.find(t).map(|idx| (idx, t.len())))
+            .min_by_key(|(idx, _)| *idx);
+        let Some((start, open_len)) = opener else { break };
+        let close = CLOSERS
+            .iter()
+            .filter_map(|t| lower[start + open_len..].find(t).map(|rel| (start + open_len + rel, t.len())))
+            .min_by_key(|(idx, _)| *idx);
+        let Some((close_at, close_len)) = close else {
+            // Unterminated block: everything from the opener on is reasoning.
+            text.truncate(start);
+            break;
+        };
+        let after_tag = close_at + close_len;
+        let end = match text[after_tag..].find('>') {
+            Some(gt) => after_tag + gt + 1,
+            None => after_tag,
+        };
+        text.replace_range(start..end, "");
+        saw_close = true;
     }
-    if opened_think {
+    let lower = text.to_lowercase();
+    let last_close = CLOSERS
+        .iter()
+        .filter_map(|t| lower.rfind(t).map(|idx| (idx, t.len())))
+        .max_by_key(|(idx, _)| *idx);
+    if let Some((pos, _)) = last_close {
+        let after = match text[pos..].find('>') {
+            Some(gt) => pos + gt + 1,
+            None => text.len(),
+        };
+        return text[after..].trim_start().to_string();
+    }
+    if opened_think && !saw_close {
         return String::new();
     }
-    // No closing tag yet. Hide a partially streamed "<think>" opener.
-    if let Some(start) = raw.find("<think>") {
-        return raw[..start].trim().to_string();
-    }
-    raw.trim().to_string()
+    text.trim().to_string()
 }
 
 /// Remove `<tool_call>...</tool_call>` blocks and stray tags from visible text.
@@ -279,6 +317,15 @@ mod tests {
         assert_eq!(streaming_answer("reason</think>The answer", true), "The answer");
         assert_eq!(streaming_answer("reason</think>The answer", false), "The answer");
         assert_eq!(streaming_answer("plain answer", false), "plain answer");
+        // A labeled think block mid-output is hidden too, with or without the closing tag.
+        assert_eq!(streaming_answer("<think>\nreasoning\n</think>\n\nHello.", true), "Hello.");
+        assert_eq!(streaming_answer("</think>\n<think>\nreasoning\n</thinking>\n\nHello.", true), "Hello.");
+        assert_eq!(streaming_answer("</think>\n<think>\nstill reasoning", true), "");
+        assert_eq!(
+            streaming_answer("<reasoning>let me think</reasoning>\nParis.", true),
+            "Paris."
+        );
+        assert_eq!(streaming_answer("</think>\n<reasoning>more</reasoning>\n\nParis.", true), "Paris.");
     }
 
     #[test]
@@ -310,5 +357,12 @@ mod tests {
         assert!(p.contains("<|im_start|>system\nsys<|im_end|>"));
         assert!(p.contains("<|im_start|>user\nhi<|im_end|>"));
         assert!(p.ends_with("<|im_start|>assistant\n<think>\n"));
+        let no_tools = system_prompt("sys", "KitKat", false);
+        assert!(!no_tools.contains("# Tools"));
+        assert!(!no_tools.contains("<tool_call>"));
+        assert!(no_tools.contains("do not call any tool"));
+        let with_tools = system_prompt("sys", "KitKat", true);
+        assert!(with_tools.contains("# Tools"));
+        assert!(with_tools.contains("<function>"));
     }
 }

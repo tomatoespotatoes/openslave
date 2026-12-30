@@ -119,7 +119,9 @@ async function handleOpenAI(req, res, body) {
   }
 
   let reply;
-  if (/hello|hi\b|hey/.test(lastText)) {
+  if (/^hey!?$/.test(lastText.trim())) {
+    reply = "Hey! What's up?";
+  } else if (/hello|hi\b|hey/.test(lastText)) {
     reply = "Hey! I'm **KitKat**, your little desktop sidekick.\n\nI can look at your screen, click around, run commands and tidy files for you. What are we doing today?";
   } else if (/who are you|what can you do|help/.test(lastText)) {
     reply = "I live in your tray and slide out when you click me.\n\n- **Look**: take a screenshot and read what's on screen\n- **Act**: move the mouse, type, press shortcuts\n- **Build**: run PowerShell commands and edit files\n- **Pay**: only ever after you confirm with a *Yes*\n\nAsk me anything.";

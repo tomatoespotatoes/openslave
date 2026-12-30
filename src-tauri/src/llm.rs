@@ -45,6 +45,45 @@ fn is_image_attachment(a: &Attachment) -> bool {
     a.kind == "image" || a.mime.starts_with("image/")
 }
 
+/// True when the user's message is just small talk (greeting, thanks, goodbye)
+/// so tools should not be offered or run for it.
+fn is_small_talk(text: &str, agent_name: &str) -> bool {
+    const WORDS: &[&str] = &[
+        "hi", "hii", "hiii", "hey", "heyy", "heyyy", "hello", "helo", "helloo", "yo", "sup", "hiya", "howdy",
+        "gm", "gn", "morning", "evening", "thanks", "thank", "thx", "ty", "ok", "okay", "k", "kk", "cool",
+        "nice", "great", "awesome", "bye", "goodbye", "cya", "lol", "haha", "hahaha", "please", "yes", "no",
+        "yeah", "yep", "nope", "sure", "alright", "fine", "how", "are", "you", "u", "doing", "whats", "what's",
+        "up", "is", "it", "going", "today", "there", "friend", "buddy", "mate", "pal", "good", "fine", "and",
+        "the", "a", "im", "i'm", "i", "am", "so", "very", "much", "a", "lot", "really", "just", "saying",
+    ];
+    let cleaned: String = text
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '\'' { c } else { ' ' })
+        .collect();
+    let name = agent_name.trim().to_lowercase();
+    let words: Vec<&str> = cleaned.split_whitespace().filter(|w| !w.is_empty()).collect();
+    if words.is_empty() || words.len() > 8 {
+        return false;
+    }
+    words.iter().all(|w| WORDS.contains(w) || (!name.is_empty() && *w == name))
+}
+
+/// Choose whether tools should be offered for the latest user turn.
+fn should_offer_tools(desktop_enabled: bool, agent_name: &str, items: &[TurnItem]) -> bool {
+    if !desktop_enabled {
+        return false;
+    }
+    // A tool loop that is already running keeps its tools.
+    if items.iter().any(|it| matches!(it, TurnItem::Tool { .. })) {
+        return true;
+    }
+    match items.iter().rev().find(|it| matches!(it, TurnItem::User { .. })) {
+        Some(TurnItem::User { text, images }) => !images.is_empty() || !is_small_talk(text, agent_name),
+        _ => true,
+    }
+}
+
 fn build_turn_items(messages: &[Message], exclude_assistant_id: Option<&str>) -> Vec<TurnItem> {
     let mut items = Vec::new();
     for m in messages {
@@ -108,7 +147,7 @@ fn anthropic_url(base: &str) -> String {
 
 fn openai_messages(settings: &Settings, items: &[TurnItem], tools_json: &[Value]) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
-    out.push(json!({ "role": "system", "content": settings.system_prompt }));
+    out.push(json!({ "role": "system", "content": crate::engine::chat::system_prompt(&settings.system_prompt, &settings.agent_name, false) }));
     for item in items {
         match item {
             TurnItem::User { text, images } => {
@@ -451,7 +490,7 @@ async fn stream_anthropic(
     let mut body = json!({
         "model": settings.model,
         "max_tokens": 4096,
-        "system": settings.system_prompt,
+        "system": crate::engine::chat::system_prompt(&settings.system_prompt, &settings.agent_name, false),
         "messages": anthropic_messages(items),
         "stream": true,
     });
@@ -713,7 +752,8 @@ async fn run_default_round(
         }
     }
 
-    let system = chat::system_prompt(&settings.system_prompt, &settings.agent_name, settings.desktop_control);
+    let tools_on = should_offer_tools(settings.desktop_control, &settings.agent_name, &items);
+    let system = chat::system_prompt(&settings.system_prompt, &settings.agent_name, tools_on);
     state.set_status(true, Some("Thinking".into()), Some(assistant_id.into()));
     let st_clone = state.clone();
     let aid = assistant_id.to_string();
@@ -917,7 +957,11 @@ async fn run_generation(state: AppState, user_id: String) {
 
     let history = state.messages();
     let mut items = build_turn_items(&history, Some(&assistant_id));
-    let tools_json = tools::tool_definitions(settings.desktop_control);
+    let tools_json = if should_offer_tools(settings.desktop_control, &settings.agent_name, &items) {
+        tools::tool_definitions(true)
+    } else {
+        Vec::new()
+    };
     let mut final_error: Option<String> = None;
     let mut saw_any_text = false;
 
@@ -1073,4 +1117,39 @@ pub fn spawn_generation(state: AppState, user_id: String) {
     tokio::spawn(async move {
         run_generation(state, user_id).await;
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn small_talk_greetings() {
+        assert!(is_small_talk("hey", "KitKat"));
+        assert!(is_small_talk("Hey!", "KitKat"));
+        assert!(is_small_talk("hi kitkat", "KitKat"));
+        assert!(is_small_talk("hello, how are you?", "KitKat"));
+        assert!(is_small_talk("thanks!", "KitKat"));
+        assert!(!is_small_talk("what's on my screen", "KitKat"));
+        assert!(!is_small_talk("open notepad", "KitKat"));
+        assert!(!is_small_talk("hi, please take a screenshot of my screen for me right now", "KitKat"));
+        assert!(!is_small_talk("what is the capital of france?", "KitKat"));
+    }
+
+    #[test]
+    fn tools_skipped_for_greetings() {
+        let hello = vec![TurnItem::User { text: "hey".into(), images: vec![] }];
+        assert!(!should_offer_tools(true, "KitKat", &hello));
+        let image = vec![TurnItem::User { text: "hey".into(), images: vec![("image/png".into(), "x".into())] }];
+        assert!(should_offer_tools(true, "KitKat", &image));
+        let screen = vec![TurnItem::User { text: "what's on my screen?".into(), images: vec![] }];
+        assert!(should_offer_tools(true, "KitKat", &screen));
+        // A tool loop already in progress keeps tools offered.
+        let loop_items = vec![
+            TurnItem::User { text: "hey".into(), images: vec![] },
+            TurnItem::Tool { call_id: "c1".into(), name: "screenshot".into(), text: "ok".into(), image: None },
+        ];
+        assert!(should_offer_tools(true, "KitKat", &loop_items));
+        assert!(!should_offer_tools(false, "KitKat", &screen));
+    }
 }

@@ -114,22 +114,12 @@ export function ChatHistory({ messages, generating, pendingConfirms, now, agentN
                 </div>
               );
             }
-            const isStreamingEmpty = m.streaming && !m.content.trim();
+            // While the agent is still thinking (no answer text yet) show nothing at all.
+            if (m.streaming && !m.content.trim()) return null;
             return (
               <div className="row row-agent" key={m.id}>
                 <div className={`agent-text ${m.error ? "is-error" : ""}`}>
-                  {isStreamingEmpty ? (
-                    <div className="typing" aria-label={`${agentName} is working`}>
-                      Thinking
-                      <span className="dots">
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                    </div>
-                  ) : (
-                    <MessageContent text={m.content} />
-                  )}
+                  <MessageContent text={m.content} />
                   {m.streaming && m.content && <span className="caret" aria-hidden="true" />}
                 </div>
                 {m.error && m.id === lastAssistantId && (

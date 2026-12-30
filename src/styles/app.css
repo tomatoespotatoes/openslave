@@ -151,19 +151,7 @@
   height: 84px;
   border-radius: 50%;
   background: var(--ball);
-  cursor: pointer;
-}
-.mascot[data-thinking="true"] .ball {
-  animation: ball-breathe 1.5s ease-in-out infinite;
-}
-@keyframes ball-breathe {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.04);
-  }
+  flex: none;
 }
 /* Eyes: one flat color each, solid shape (like the Grok bot avatar eyes). */
 .eye {
@@ -171,38 +159,26 @@
   height: 23px;
   border-radius: 50%;
   background: var(--ball-eye);
-  transform-origin: center center;
-  will-change: transform;
-  transition: transform 0.08s linear;
-}
-.mascot[data-thinking="true"] .eye {
-  animation: eye-look 1.5s ease-in-out infinite;
-}
-@keyframes eye-look {
-  0%,
-  100% {
-    scale: 1 1;
-  }
-  50% {
-    scale: 1 0.86;
-  }
+  flex: none;
 }
 
-/* The single name display, slightly overlapping the top of the ball. */
+/* The single name display, slightly overlapping the bottom of the ball.
+   A white chip with a soft shadow so it stays readable over any message. */
 .agent-name {
   position: relative;
   z-index: 1;
   display: inline-block;
   margin-top: -30px;
   margin-bottom: 10px;
-  padding: 3px 10px;
+  padding: 3px 11px;
   background: var(--card);
   color: var(--fg);
   font-size: 13.5px;
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: 0;
-  border-radius: 8px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.12);
   text-align: center;
   max-width: 100%;
   outline: none;
@@ -210,8 +186,8 @@
 }
 .agent-name:hover,
 .agent-name:focus-visible {
-  background: var(--fg);
-  color: var(--bg);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .agent-name.is-static {
   cursor: default;
@@ -219,12 +195,13 @@
 .agent-name.is-static:hover {
   background: var(--card);
   color: var(--fg);
+  text-decoration: none;
 }
 .agent-name.is-editing {
   cursor: text;
   min-width: 3ch;
-  background: var(--fg);
-  color: var(--bg);
+  background: var(--card);
+  color: var(--fg);
 }
 
 /* ---------- History ---------- */
@@ -350,41 +327,6 @@
   color: #f97066;
 }
 
-.typing {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--fg-faint);
-  font-size: 13px;
-}
-.dots {
-  display: inline-flex;
-  gap: 3px;
-}
-.dots i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--fg-faint);
-  animation: dot-bounce 1s ease-in-out infinite;
-}
-.dots i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.dots i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-@keyframes dot-bounce {
-  0%,
-  100% {
-    opacity: 0.3;
-    transform: translateY(0);
-  }
-  50% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
-}
 .caret {
   display: inline-block;
   width: 7px;

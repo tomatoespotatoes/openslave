@@ -19,7 +19,7 @@ const DEFAULT_SETTINGS: Settings = {
   desktopControl: true,
   port: 7452,
 };
-const DEFAULT_INFO: Info = { tailscaleIp: "100.64.0.1", port: 7452, url: "http://100.64.0.1:7452", version: "1.2.0", platform: "windows" };
+const DEFAULT_INFO: Info = { tailscaleIp: "100.64.0.1", port: 7452, url: "http://100.64.0.1:7452", version: "1.2.1", platform: "windows" };
 
 type PanelState = "open" | "closing" | "closed";
 
@@ -345,7 +345,7 @@ export default function App() {
           />
 
           <div className="hero">
-            <Mascot thinking={status.generating} label={`${settings.agentName}, tap to blink`} />
+            <Mascot label={settings.agentName} />
             <EditableName
               name={settings.agentName}
               onCommit={(v) => {

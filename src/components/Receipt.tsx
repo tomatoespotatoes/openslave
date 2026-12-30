@@ -11,12 +11,12 @@ interface ReceiptProps {
 }
 
 /**
- * "Sent" fades out sliding up while "Seen · time" fades in sliding up from below.
+ * "Sent" fades out sliding up while "Seen time" fades in sliding up from below.
  * Both labels stay mounted (stacked in one grid cell) so the swap can animate cleanly.
  */
 export function Receipt({ sentAt, seenAt, generatingStartedAt, now }: ReceiptProps) {
   const seen = seenAt != null;
-  const label = seen ? `Seen · ${relativeTime(generatingStartedAt ?? seenAt ?? sentAt, now)}` : "Sent";
+  const label = seen ? `Seen ${relativeTime(generatingStartedAt ?? seenAt ?? sentAt, now)}` : "Sent";
   return (
     <div className={`receipt ${seen ? "is-seen" : "is-sent"}`} aria-live="polite">
       <span className="receipt-layer receipt-sent" aria-hidden={seen}>
